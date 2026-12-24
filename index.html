@@ -1,0 +1,117 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'unsafe-inline';script-src 'self' 'unsafe-inline';form-action 'none';object-src 'none'"><title>Humanos vs IA para clasificar crisis epilépticas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#15304a;background:#f2f6f9;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#102e48;color:white}.wrap,main{max-width:1220px;margin:auto;padding:0 24px}.bar,.line,.actions,nav,.stats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar,.line{justify-content:space-between}.bar{min-height:84px;padding:12px 0}.brand{display:flex;align-items:center;gap:13px;font-size:23px;font-weight:720;letter-spacing:-.7px}.brand svg{background:#145267;border-radius:13px}.brand small{display:block;color:#a6cfdf;font-size:11px;letter-spacing:1.6px;text-transform:uppercase}.mode{padding:7px 14px;background:#1f4761;color:#d4fcf6;border-radius:30px;font-weight:600}nav{gap:4px}button,input,select{font:inherit;border:1px solid #c9d6df;border-radius:8px;color:inherit;background:white;padding:9px 13px}button{cursor:pointer;font-weight:620;font-size:14px}button:hover{background:#e2f4f4;border-color:#049389}button:disabled{opacity:.55;cursor:default}nav button{background:none;color:#b9d1df;border:none;border-bottom:3px solid transparent;border-radius:0;padding:13px 18px;font-size:15px}nav button.on,nav button:hover{color:white;background:#1a3e57;border-color:#50ddbf}.primary{background:#00776f;color:white;border-color:#00776f}.primary:hover{background:#095a58}.danger{color:#a03928}.line{margin:25px 0 15px}h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-.6px}h2{font-size:18px;margin-bottom:8px}p,small{color:#516a7b}small{font-size:13px}article,.card{background:white;border:1px solid #dce5eb;border-radius:14px;margin:14px 0;padding:20px;box-shadow:0 2px 4px #16314404}article>.line{margin:0 0 14px}.stats{align-items:stretch}.card{flex:1;min-width:135px;margin:0;color:#506879;font-size:14px}.card b{display:block;font-size:29px;color:#143855;line-height:1.2}.badge{display:inline-block;font-size:12px;font-weight:650;padding:4px 9px;border-radius:20px;background:#ddf6ee;color:#006652}.gray{background:#edf1f6;color:#526677}.trial,.tip{padding:13px 16px;border-radius:10px;background:#fff2d6;color:#764a04;margin-top:15px}.tip{background:#e3f4f5;color:#16535e}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{font-size:14px;padding:13px 10px;border-bottom:1px solid #e8eef3;vertical-align:middle}th{background:#f2f6fa;font-size:12px;color:#496176}td button{font-size:13px;padding:6px 9px;margin:2px}progress{display:block;width:115px;max-width:100%;height:8px;accent-color:#008576}label{font-weight:620;font-size:14px;display:block}input,select{font-weight:400;max-width:100%}label input,label select{display:block;margin:6px 0 12px;width:100%}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px}.empty{text-align:center;padding:35px 8px;color:#526b7a}.empty p{margin:6px 0 20px}.actions{gap:7px}.actions select{max-width:320px}iframe{display:block;width:100%;height:calc(100vh - 260px);min-height:500px;border:0}dialog{border:none;border-radius:16px;width:min(650px,95vw);padding:24px;color:inherit}dialog::backdrop{background:#0b2947aa}footer{margin:24px auto;text-align:center;color:#5d7081;font-size:13px}#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);border-radius:8px;background:#133e52;color:white;padding:13px 22px;z-index:90;max-width:95vw}pre{white-space:pre-wrap;overflow-wrap:anywhere}#err{color:#ab3927}details{margin-top:16px}summary{cursor:pointer;font-weight:600}code{color:#13625a}video{width:100%;max-height:62vh}button.on{border-color:#008975;background:#e5f6f2;color:#00675e}nav button.on{color:white;background:#1a3e57;border-color:#50ddbf}
+@media(max-width:720px){.wrap,main{padding:0 10px}.grid{display:block}nav button{font-size:13px;padding:9px 7px}.card,article{padding:13px}h1{font-size:23px}.bar{gap:8px}.actions select{max-width:85vw}}
+.brand small{text-transform:none;font-size:15px;letter-spacing:0}.brand svg{flex-shrink:0}.brand{line-height:1.28}.bar{flex-wrap:wrap}#adminAccess{max-width:480px;margin:6vh auto}#adminAccess input{width:100%;margin-bottom:18px}.filename{min-width:145px;max-width:245px;overflow-wrap:anywhere}.assigned{min-width:150px;max-width:232px}.assigned summary{cursor:pointer;color:#006c63}.assigned .clipcode{background:#edf6f6;color:#105762;font-variant-numeric:tabular-nums;border:0}.assigned .clipcode:hover{background:#c9e7e5}
+td button.thumb{position:relative;display:block;width:116px;height:72px;padding:0;overflow:hidden;background:#102633;border:0;border-radius:8px}.thumb video{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;margin:0}.thumb span{position:absolute;bottom:5px;right:5px;color:white;background:#091d2edb;border-radius:50%;width:23px;line-height:23px;font-size:11px}
+dialog{width:min(770px,96vw);max-height:92vh;overflow:auto}textarea{width:100%;font:inherit;border:1px solid #bacbd5;border-radius:8px;padding:10px}summary{cursor:pointer;font-weight:650;color:#104763}details{margin:12px 0}.studyBlock{padding:18px;background:white;border:1px solid #d6e5ec;border-radius:12px}.studyBlock summary{font-size:17px}.studyBlock[open] summary{margin-bottom:16px}.sideline{border-left:4px solid #007b73;padding:8px 15px;background:#edf8f7;margin:12px 0}.grid select,.grid input{width:100%;min-width:0}.grid label{min-width:0}form .actions{margin-top:16px}.studyBlock th,.studyBlock td{white-space:nowrap}article select{max-width:100%}dialog select{max-width:100%}.compact{font-size:13px;font-weight:500;line-height:1.55}.heat{text-align:center}.studyBlock .scroll{max-height:500px}.studyBlock th{position:sticky;top:0;background:#e9f2f6;z-index:1}.studyBlock table{min-width:0}.runTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.runTabs button{padding:8px 12px}.muted{color:#506779}@media print{nav,button,footer,.trial{display:none}.studyBlock .scroll{max-height:none;overflow:visible}.studyBlock td,.studyBlock th{white-space:normal;font-size:9px;padding:3px}details{break-inside:avoid}} .version{font-size:14px;background:#21536b;color:#b9ffef;padding:5px 9px;border-radius:7px;letter-spacing:0;white-space:nowrap}nav button:last-child{margin-left:auto}.wrap,main{max-width:1550px}.matrix{min-width:1050px;table-layout:fixed}.matrix td,.matrix th{padding:5px 3px;text-align:center}.matrix th{font-size:12px;line-height:1.24}.matrix select{max-width:100%;width:100%;font-size:13px;border:1px solid #b6c8d6;padding:8px 2px;background:#fff}.matrix .model{background:#154c60;color:#fff;font-size:15px}.matrix .model:nth-of-type(4){background:#285280}.matrix .model:last-child{background:#67547b}.matrix td:nth-child(4n+2),.matrix .model{border-left:2px solid #d6e5ec}.matrix tr:nth-child(even){background:#f6fafb}.matrix .changed{background:#fff0c1}.videoTitle{margin:21px 0 7px;background:#e8f2f5;padding:12px;border-radius:10px;overflow-wrap:anywhere}.bankTop{position:sticky;top:0;z-index:2;background:white;padding:10px 0}.matrix th:first-child{width:37px}.matrix select:disabled{background:#edf1f4;color:#73818b}.matrix td select:focus{outline:2px solid #017574}.bankTop small{display:block}.matrix td:nth-child(4n+4) select{color:#006d68;font-weight:600}.scroll{max-width:100%}#adminAccess{max-width:500px;margin:9vh auto}#adminAccess button{width:100%} .matrix .metadata td{background:#f0f5f8;padding:3px 6px 9px;border-bottom:2px solid #c0d2df}.matrix .metadata td:nth-child(odd){border-left:2px solid #d6e5ec}.matrix .metadata td:nth-child(even){border-left:0}.matrix .metadata label{text-align:left;font-size:12px;color:#405c71}.matrix .metadata input{margin:2px 0 0;padding:6px 5px;font-size:13px;width:100%;min-width:0}.matrix .metadata .changed{background:#fff0c1}.matrix .determination th{color:#14536a;font-size:16px}.matrix .determination td{padding-top:8px}.matrix{min-width:1100px}</style>
+<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.8.1</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
+<main id=main></main><footer>Versión 0.8.1</footer>
+<dialog id=modal><div id=body></div><p id=err role=alert></p></dialog><div role=status hidden id=toast></div>
+<script>
+const $=id=>document.getElementById(id),esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const titles=['Casos clínicos',null,null,'Administración','Investigación','Análisis']
+let data,tab=3,admin=true,trial=1,pid=0,filter=0,vidFilter=0,showTests=0,caseId=0,timer,busy=false
+const person=id=>data.people.find(p=>p.id==id),me=()=>person(pid),active=()=>data.people.filter(p=>p.active),personName=p=>esc(p.name+' '+p.surname),id=(v,k='V')=>k+String(v).padStart(4,'0'),myTasks=p=>data.tasks.filter(t=>t.p==p),read=(p,v,t)=>data.reads.find(a=>a.p==p&&a.v==v&&a.trial==t),label=k=>k?esc(k+' · '+data.labels[k]):'<small>Pendiente</small>'
+function notify(s){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=s;timer=setTimeout(()=>$('toast').hidden=true,4400)}
+function error(e){if($('modal').open)$('err').textContent=e.message;else notify(e.message)}
+window.onunhandledrejection=e=>error(e.reason)
+async function request(path,body){
+ let r=await fetch(path,body?{method:'POST',headers:{'X-Local':'__TOKEN__',...(body instanceof File?{'X-Video-Name':encodeURIComponent(body.name)}:{})},body}:{});if(r.status==403)throw Error('Sesión caducada. Recarga la página para volver a entrar.')
+ let a=await r.json();if(!r.ok)throw Error(a.error);return a
+}
+async function load(){data=await request('/state');if(data.locked)return;admin=!data.reader;if(!admin){trial=data.trial;pid=data.default_id;if(tab==3)tab=0}if(data.demo)showTests=1;if(!me()?.active)pid=person(data.default_id)?.active?data.default_id:(active()[0]?.id||0)}
+async function post(d){if(dirty.size&&!['grid','logout','key'].includes(d.op))throw Error('Guarda primero las determinaciones de IA.');return request('/api',JSON.stringify(d))}
+function modal(s){$('err').textContent='';$('body').innerHTML=s;$('modal').showModal()}
+$('modal').onclose=()=>{$('body').innerHTML=''}
+const cancel='<button type=button onclick="$(\'modal\').close()">Cerrar</button>'
+function stat(a,b){return '<div class=card><b>'+a+'</b>'+b+'</div>'}
+function button(t,act,cl=''){return '<button type=button class="'+cl+'" onclick="'+act+'">'+t+'</button>'}
+function title(t,desc,btn=''){return '<div class=line><div><h1>'+t+'</h1><p>'+desc+'</p></div><div class=actions>'+btn+'</div></div>'}
+function table(head,body,empty){return body?'<div class=scroll><table><thead><tr>'+head.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class=empty>'+empty+'</div>'}
+function opt(k,t,x){return '<option value="'+esc(k)+'" '+(String(x)==String(k)?'selected':'')+'>'+esc(t)+'</option>'}
+function peopleOptions(x,list=active()){return list.map(p=>opt(p.id,id(p.id,'I')+' · '+p.name+' '+p.surname,x)).join('')}
+function leave(){return (!dirty.size||confirm('Hay cambios de IA sin guardar. ¿Descartarlos?'))&&(!caseId||confirm('Se perderá la lectura sin confirmar. ¿Salir del caso?'))}
+async function go(n){if(busy||!leave())return;dirty.clear();caseId=0;tab=n;await load();render()}
+function subtitle(){$('who').textContent=admin?'Administración · '+data.username:person(me().id).name+' '+me().surname}
+function loginForm(){return '<article id=adminAccess><h2>Acceso al estudio</h2><p>Accede con tu cuenta de investigador o administrador.</p><form onsubmit="submitAccess(event)"><label>Usuario<input name=username required maxlength=48 autocomplete=username autocapitalize=none spellcheck=false></label><label>Contraseña<input type=password name=password required maxlength=128 autocomplete=current-password></label><button class=primary>Acceder</button><p id=accessError role=alert style="color:#9e371d;font-weight:600"></p></form></article>'}
+async function submitAccess(e){
+ e.preventDefault()
+ const form=e.target,submit=form.querySelector('button'),msg=$('accessError')
+ if(submit.disabled)return
+ submit.disabled=true;submit.textContent='Accediendo…';msg.textContent=''
+ try{
+  await request('/login',JSON.stringify({username:form.elements.username.value.trim(),password:form.elements.password.value}))
+  form.elements.password.value=''
+  tab=3;showTests=trial;await load()
+  if(data.locked)throw Error('No se pudo mantener la sesión. Permite las cookies de este sitio.')
+  render()
+ }catch(err){
+  msg.textContent=err.message||'No se pudo abrir Administración. Recarga la página.'
+  submit.textContent='Acceder';submit.disabled=false;form.elements.password.focus()
+ }
+}
+function startupFailure(e){
+ $('nav').replaceChildren()
+ $('main').innerHTML='<article role="alert"><h2>No se ha podido abrir el programa</h2><p>'+esc(e.message)+'</p><button type="button" onclick="location.reload()">Reintentar</button></article>'
+}
+async function startStudy(){
+ try{
+  if(typeof researchPage!=='function'||typeof analysisPage!=='function')throw Error('No se ha cargado study.js. Comprueba que esté junto a index.html en la carpeta NeuroVideo y reinicia el programa.')
+  await load();render()
+ }catch(e){startupFailure(e)}
+}
+function render(){
+ if(data.locked){$('nav').replaceChildren();$('mode').textContent='';$('who').textContent='';$('main').innerHTML=loginForm();return}
+ subtitle()
+ if(!admin){showTests=trial;filter=vidFilter=0}
+ $('mode').textContent=admin?(data.demo?'Administrador · Pruebas':'Administrador · Estudio'):(trial?'Prueba · ':'Estudio · ')+(me()?.name||'Investigador')
+ const tabs=titles.map((t,i)=>!t||(!admin&&i!==0)?'':button(t,'go('+i+')',tab==i?'on':'')).join('')
+ const content=(!admin&&trial?'<div class=trial>Modo de prueba · Las respuestas se guardan por separado y no cuentan para el estudio.</div>':'')+[cases,null,null,management,researchPage,analysisPage][tab]()
+ $('nav').innerHTML=tabs+button('Cambiar contraseña','myPassword()')+button('Cerrar sesión','logout()');$('main').innerHTML=content
+ if(admin&&tab===5)calculate();window.scrollTo(0,0)
+}
+function progress(p,t=0){let a=data.reads.filter(r=>r.p==p.id&&r.trial==t),n=a.filter(r=>r.answer.estado=='LECTURA').length,e=a.length-n
+return '<b>'+n+' / '+p.quota+'</b> valorados<progress max="'+(p.quota||1)+'" value="'+n+'"></progress><small>' +(e?' · '+e+' excluidos':'')+'</small>'}
+function renameClip(v){
+ const clip=data.clips.find(c=>c.id===v)
+ const filename=prompt('Nombre del vídeo '+id(v)+' en el banco',clip.filename)
+ if(filename?.trim())applyChange({op:'rename',v,filename:filename.trim()})
+}
+function management(){
+ if(!admin)return loginForm()
+ return title('Administración','Todos los investigadores valoran todos los vídeos del banco.',button('+ Alta de investigador','edit(0)','primary'))+
+ '<div class=stats>'+stat(active().length,'Investigadores activos')+stat(data.clips.length,'Vídeos')+stat(data.reads.filter(r=>r.trial==Number(data.demo)&&r.answer.estado=='LECTURA').length,data.demo?'Lecturas de prueba':'Lecturas del estudio')+'</div>'+
+ adminList()+'<article><div class=line><div><h2>Modo investigador</h2><p>Selecciona un perfil para abrir sus casos.</p></div><div class=actions>'+(active().length?'<select aria-label="Investigador" onchange="pid=+this.value;subtitle()">'+peopleOptions(pid)+'</select>'+button('Entrar en prueba','enter(1)','primary')+(data.demo?'':button('Registrar en estudio','enter(0)')):button('Crear primer perfil','edit(0)'))+'</div></div><small>La prueba recorre el banco completo sin afectar al progreso del estudio.</small></article>'+
+ '<article><h2>Investigadores y progreso</h2>'+table('Investigador|Perfil y centro|Estudio|Pruebas|Gestión',data.people.map(p=>'<tr><td><b>'+personName(p)+'</b><br><small>'+id(p.id,'I')+' · '+esc(p.username)+'</small> <span class="badge '+(p.active?'':'gray')+'">'+(p.active?'Activo':'Baja')+'</span></td><td>'+esc(p.role)+'<br><small>'+esc(p.center)+'</small></td><td>'+progress(p)+'</td><td>'+progress(p,1)+'</td><td>'+button('Editar','edit('+p.id+')')+button(p.active?'Dar de baja':'Reactivar','toggle('+p.id+')',p.active?'danger':'')+(data.reads.some(a=>a.trial&&a.p==p.id)?button('Borrar pruebas','resetTest('+p.id+')'):'')+'</td></tr>').join(''),'Aún no hay participantes. Crea un perfil para empezar.')+'<p><small>Los nuevos vídeos se incorporan a todos los perfiles activos. Las bajas conservan sus lecturas.</small></p></article>'+
+ '<article><div class=line><div><h2>Banco de vídeos</h2><p>Los duplicados exactos se detectan aunque cambie el nombre. Usa clips sin identificadores. Se recomienda MP4 H.264. Máximo 2 GB por vídeo.</p></div><input hidden type=file multiple accept=".mp4,.mov,.webm,.m4v" id=files onchange="upload(this.files)">'+button('+ Incorporar vídeos',"$('files').click()",'primary')+'</div><p id=uploads role=status></p>'+
+ bank()+'</article>'
+}
+function profileForm(p,manage){
+return '<form onsubmit="savePerson(event,'+(p?.id||0)+')"><div class=grid>'+[['name','Nombre'],['surname','Apellidos'],['center','Centro de trabajo']].map(([k,t])=>'<label>'+t+'<input required maxlength=120 name='+k+' value="'+esc(p?.[k])+'"></label>').join('')+'<label>Tipo de investigador<select required name=role>'+opt('','Selecciona un perfil','')+data.groups.map(g=>opt(g,g,p?.role)).join('')+'</select></label></div>'+experienceFields(p)+credentials(p)+'<div class=actions><button class=primary>Guardar datos</button>'+(manage?cancel:'')+'</div></form>'}
+function edit(i){modal('<h2>'+(i?'Editar investigador':'Alta de investigador')+'</h2>'+profileForm(person(i),true))}
+async function savePerson(e,i){
+ e.preventDefault();let x=checkedCredentials(e.target)
+ let a=await post({op:'person',p:i,...x});pid=a.p;$('modal').close();await load();render();notify('Datos guardados')}
+async function applyChange(d){await post(d);$('modal').close();await load();render();notify('Cambios guardados')}
+function toggle(p){if(confirm(person(p).active?'¿Dar de baja conservando el historial?':'¿Reactivar al investigador?'))applyChange({op:'active',p})}
+function resetTest(p){if(confirm('¿Eliminar las dos sesiones de prueba de este investigador? Las lecturas del estudio se conservan.'))applyChange({op:'clear',p})}
+async function enter(t){if(!pid||busy||(!t&&data.demo))return;if(!t&&!confirm('Las respuestas contarán en el estudio. ¿Continuar?'))return;await post({op:'enter',p:pid,trial:t});location.reload()}
+
+async function upload(files){
+ if(dirty.size)return notify('Guarda antes los cambios de IA.');if(!files.length||busy)return;busy=true;let log=[],n=0,added=[]
+ try{for(let file of Array.from(files)){n++;$('uploads').textContent='Incorporando '+n+' de '+files.length+'…'
+ try{let a=await request('/upload/'+encodeURIComponent(file.name.split('.').pop().toLowerCase()),file);added.push(a.v);log.push('Archivo '+n+' → '+id(a.v))}
+ catch(e){log.push('Archivo '+n+' · '+e.message)}}
+ if(added.length>1)await post({op:'shuffle',added});await load();render();$('uploads').textContent=log.join('  /  ')}
+ finally{busy=false}}
+function preview(v){modal('<h2>'+id(v)+'</h2><video controls src="/video/'+v+'"></video>'+cancel)}
+function cases(){
+ if(admin)return title('Casos clínicos','Las lecturas se realizan desde un perfil de investigador.')+'<article class=empty><h2>Elige quién va a valorar los vídeos</h2><p>En Administración puedes iniciar una prueba o registrar lecturas del estudio.</p>'+button('Ir a Administración','go(3)','primary')+'</article>'
+ if(caseId){window.currentCase={hints:myTasks(pid).find(x=>x.v==caseId)?.hints,labels:data.labels,types:Object.fromEntries(Object.entries(data.labels).filter(([k])=>!['IND','NE'].includes(k))),p:pid,id:caseId,trial,video:id(caseId),lector:id(pid,'I')};return title('Caso '+id(caseId),personName(me()),button('Volver a la lista','go(0)'))+'<iframe title="Test de clasificación" src="/test"></iframe>'}
+ let tasks=myTasks(pid)
+ return title(data.second?'Segunda sesión':'Casos clínicos',personName(me()),data.next_session?button('Abrir segunda sesión','nextRound()','primary'):'')+'<article>'+progress(me(),trial)+'<br>'+table('Orden|Vídeo|Estado|Acción',tasks.map((t,i)=>{let a=read(pid,t.v,trial);return '<tr><td>'+(i+1)+'</td><td>'+id(t.v)+'</td><td><span class="badge '+(!a?'gray':'')+'">'+(!a?'Pendiente':a.answer.estado=='LECTURA'?'Valorado':'Excluido')+'</span></td><td>'+(a?'Cerrado':button('Valorar vídeo','caseId='+t.v+';render()','primary'))+'</td></tr>'}).join(''),'No hay vídeos en el banco.')+'</article>'
+}
+window.storeReading=async(a,info)=>{if(admin||info.p!==pid||info.trial!==trial||caseId!==info.id||busy)throw Error('Sesión no disponible.')
+busy=true;try{await post({op:'read',p:pid,v:caseId,trial,answer:a});caseId=0;await load();render();notify(trial?'Prueba guardada':'Valoración guardada')}finally{busy=false}}
+</script><script src="/study.js"></script><script>startStudy()</script></html>

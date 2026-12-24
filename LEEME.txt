@@ -1,0 +1,60 @@
+HUMANOS VS IA   ·   0.8.1
+
+INICIO EN MAC
+Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
+python3 app.py en esa carpeta (Python 3.9 o posterior). En Windows, usa
+Iniciar.bat. Deja abierta la ventana de Terminal durante el uso.
+La primera vez, Terminal muestra el usuario admin y una contraseña aleatoria.
+Guárdala en un gestor de contraseñas. Solo se muestra al crear la base.
+Accede y utiliza Cambiar contraseña. Si pierdes las credenciales se necesita
+otro administrador activo para restablecerlas desde la interfaz.
+Cierra sesión y detén la aplicación con Control+C.
+
+DATOS
+La versión 0.8 abre ~/NeuroVideo_Datos/humanos_080. Empieza sin vídeos,
+lecturas ni investigadores. No importa archivos de versiones anteriores.
+Las siguientes aperturas conservan la información de esta versión.
+Para retirar los datos locales de versiones anteriores, cierra las aplicaciones
+y ejecuta Borrar_datos_anteriores.command o python3 limpiar_anterior.py.
+Revisa las rutas mostradas antes de escribir BORRAR. Se borran las bases
+anteriores reconocidas y sus copias gestionadas de vídeos. Esta acción
+no se puede deshacer. No toca los originales, ZIP anteriores, copias de
+seguridad externas ni la carpeta humanos_080.
+
+CUENTAS
+Los administradores crean investigadores y otros administradores, actualizan
+usuarios, restablecen contraseñas y desactivan cuentas. Los administradores
+no se cuentan como investigadores. Cada investigador tiene un usuario único
+de 3 a 48 caracteres y una contraseña de 12 a 128 caracteres. Los usuarios
+no distinguen mayúsculas de minúsculas. Se aceptan letras a–z, números,
+punto, guion y guion bajo, empezando por una letra o un número.
+La contraseña se guarda como verificador con sal individual. Dejarla en
+blanco en una edición conserva la existente. Cambiar credenciales o dar de
+baja cierra las sesiones de la cuenta afectada. Las sesiones duran 4 horas.
+Entrar como investigador desde administración sustituye la sesión actual.
+Cierra sesión y vuelve a entrar con tu propio usuario para administrar.
+
+VÍDEOS Y LECTURAS
+Sube preferiblemente vídeos MP4 H.264 codificados sin datos identificativos.
+Cada archivo se compara por su contenido completo mediante SHA-256 antes de
+incorporarlo, aunque haya cambiado de nombre. El programa indica el código
+del duplicado. Una nueva compresión, un recorte o cambios de metadatos pueden
+generar un archivo distinto. No se comparan pacientes ni escenas similares.
+
+Todos los investigadores activos reciben todo el banco para la primera
+sesión. Investigación > Banco de vídeos muestra por separado las valoraciones
+de investigadores distintos en cada sesión. El selector Estudio / Pruebas
+cambia los recuentos. Se incluyen lecturas enviadas, incluso las marcadas
+no valorables, y se excluyen pendientes y exclusiones por reconocimiento.
+Los participantes dados de baja conservan su historial. Vuelve a pulsar la
+pestaña Investigación para actualizar los recuentos. La segunda sesión se
+programa tras la primera y puede incluir repetición o valoración asistida.
+
+Para cada IA guarda sus cinco determinaciones, versión y fecha. Completa
+también Detalles IA para documentar la reproducibilidad. No se envían
+vídeos a proveedores de IA. La primera determinación se utiliza en el
+análisis principal. En Análisis se pueden exportar las tablas y registros.
+
+Para internet utiliza README.md y render.yaml. No publiques
+bases, archivos de pacientes ni secretos en el repositorio. Validar primero
+con material sintético. Revisa antes el alojamiento y los controles con el centro.
