@@ -25,6 +25,12 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 #selection{margin:12px 0 18px;font-size:14px;font-weight:650}
 @container(max-width:530px){#types,#types .pair{grid-template-columns:1fr}}
 @media(max-width:550px){#types,#types .pair{grid-template-columns:1fr}}
+#binary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding-bottom:15px;border-bottom:1px solid #d5e0e6}
+#binary b{margin-right:auto}
+#binary label{display:flex;align-items:center;justify-content:center;min-width:84px;gap:8px;margin:0;padding:10px 14px;border:1px solid #bbccd7;border-radius:8px;cursor:pointer;font-size:16px}
+#binary input[type=radio]{width:17px;margin:0}
+#binary label:has(:checked){background:#e5f6f1;border-color:#06756d;color:#075d56}
+#binary label:has(:disabled){opacity:.5;cursor:default}
 </style>
 <style>header{display:none}body{background:#f2f6f9}main{padding:0}section,article{border-radius:12px}aside{top:0}#caso,#lector{background:#edf5f9}</style><main><div class="layout"><aside><article><h2>Vídeo del episodio</h2><p class="hint">Reproducciones ilimitadas · Audio si está disponible.</p>
 <video id=video controls playsinline preload="metadata"></video>
@@ -35,6 +41,11 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 <form id=f autocomplete=off><section><h2>01 &nbsp; Identificación codificada</h2><div class=row><label>Código del caso<input required id=caso pattern="[A-Za-z0-9_]{1,24}" maxlength=24 placeholder="Ej. V_012"></label><label>Código del lector<input required id=lector pattern="[A-Za-z0-9_]{1,24}" maxlength=24 placeholder="Ej. L_04"></label></div><small>Solo letras sin acentos, dígitos y guion bajo. No utilices iniciales reales ni números de historia.</small>
 <label><input id=reconoce type=checkbox> Reconozco al paciente o conozco el diagnóstico</label><p hidden id=excluded class=note>Se registrará el par como excluido, sin respuestas clínicas.</p></section>
 <div id=clinical><section><h2>02 &nbsp; Naturaleza del episodio</h2>
+<div id=binary role=radiogroup aria-labelledby=binaryTitle>
+<b id=binaryTitle>¿Es una crisis epiléptica?</b>
+<label><input type=radio id=answerYes name=episode value=E required>Sí</label>
+<label><input type=radio id=answerNo name=episode value=NE required>No</label>
+</div>
 <b>¿En qué medida consideras que el episodio observado es de naturaleza epiléptica?</b>
 <div class=scale id=natureScale role=group aria-label="Naturaleza epiléptica"></div><small>1 = Certeza de episodio no epiléptico · 10 = Certeza de crisis epiléptica.</small>
 <p role=status class=note id=natureText></p><div id=no><label><input id=nv type=checkbox> No valorable por información visual insuficiente.</label></div></section>
@@ -43,7 +54,7 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 <p class=note id=selection role=status></p>
 <h3>Confianza en el tipo de crisis seleccionado (0–5)</h3><div id=typeScale class=scale role=group aria-label="Confianza en el tipo"></div><label class="unavailable"><input type=checkbox id=nvType> No valorable por información visual insuficiente.</label><p role=status class=note id=typeText></p></section></div>
 <section><div class=actions><button class=primary>Enviar clasificación</button></div><p role=alert id=msg></p></section></form></div></main>
-<dialog id=review><h2>Confirmar clasificación</h2><p>Al confirmar, el caso quedará cerrado.</p><pre id=output></pre><div class=actions><button id=back>Volver</button><button class=primary id=save>Confirmar y guardar</button><p id=err role=alert></p><button onclick="window.print()">Imprimir</button></div></dialog>
+<dialog id=review><h2>Confirmar clasificación</h2><p>Al confirmar, el caso quedará cerrado.</p><pre id=output></pre><div class=actions><button id=back>Volver</button><button class=primary id=save>Confirmar y guardar</button><p id=err role=alert></p></div></dialog>
 <script>
 const $=s=>document.getElementById(s),v=s=>$(s).value,f=$('f'),vid=$('video')
 
@@ -112,10 +123,12 @@ for(const key of ['1','2','3','4']){
 }
 function chosen(){return radios.find(r=>r.checked)?.value||null}
 function resetConfidence(){certainty=null;$('nvType').checked=false}
+function decision(){return $('answerYes').checked?'E':$('answerNo').checked?'NE':null}
 function sync(){
  const r=$('reconoce').checked,nv=$('nv').checked
- if(nv||r)score=null
- const e=score>=6
+ if(nv||r)$('answerYes').checked=$('answerNo').checked=false
+ const answer=decision(),e=answer==='E'
+ if(!answer||(score!==null&&e!==(score>=6)))score=null
  $('restart').disabled=r||!vid.readyState||!!vid.error;vid.controls=!r
  if(r&&!vid.paused)vid.pause()
  $('clinical').hidden=r;$('excluded').hidden=!r;$('ep').hidden=!e
@@ -125,9 +138,13 @@ function sync(){
  const noType=$('nvType').checked
  if(noType)certainty=null
  for(const el of f.querySelectorAll('input,select,.scale button'))el.disabled=!!el.closest('[hidden]')||(nv&&el.parentElement.id==='natureScale')||(noType&&el.parentElement.id==='typeScale')
- for(let b of document.querySelectorAll('#natureScale button'))b.setAttribute('aria-pressed',score===+b.textContent)
+ $('answerYes').disabled=$('answerNo').disabled=r||nv
+ for(const b of $('natureScale').children){
+  b.disabled=!answer||e!==(Number(b.textContent)>=6)
+  b.setAttribute('aria-pressed',score===Number(b.textContent))
+ }
  for(let b of document.querySelectorAll('#typeScale button'))b.setAttribute('aria-pressed',certainty===+b.textContent)
- $('natureText').textContent=nv?'No valorable · Sin puntuación':score?score+' · '+nature[score-1].join(' — '):'Selecciona una puntuación para ver su descripción.'
+ $('natureText').textContent=nv?'No valorable · Sin puntuación':score?score+' · '+nature[score-1].join(' — '):!answer?'Selecciona Sí o No antes de puntuar.':e?'Selecciona una puntuación de 6 a 10.':'Selecciona una puntuación de 1 a 5.'
  $('typeText').textContent=noType?'Confianza no valorable por información visual insuficiente. Se conserva el código elegido.':certainty===null?'Selecciona una puntuación o marca No valorable.':certainty+' · '+confidence[certainty].join(' — ')
  $('msg').textContent=''
 }
@@ -164,12 +181,13 @@ vid.src='/video/'+info.id
 f.onsubmit=ev=>{
  ev.preventDefault()
  const r=$('reconoce').checked,nv=!r&&$('nv').checked,code=score>=6?chosen():null
+ if(!r&&!nv&&!decision())return $('msg').textContent='Selecciona Sí, No o No valorable.'
  if(!r&&!nv&&score===null)return $('msg').textContent='Selecciona de 1 a 10 o marca No valorable.'
  if(score>=6&&!code)return $('msg').textContent='Selecciona un código ILAE.'
  if(score>=6&&(!code||(certainty===null&&!$('nvType').checked)))return $('msg').textContent='Selecciona un tipo y su confianza (0–5) o marca No valorable para la confianza.'
  vid.pause()
- record={version:'0.9.2',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':score>=6?'E':'NE',no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
- $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:''].join('\n')
+ record={version:'0.9.3',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':decision(),no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
+ $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':nv?'No valorable':'¿Es una crisis epiléptica? '+(decision()==='E'?'Sí':'No'),r||nv?'':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:''].join('\n')
  $('review').showModal()}
 $('back').onclick=()=>$('review').close()
 $('save').onclick=async()=>{ $('save').disabled=true;try{await window.parent.storeReading(record,info)}catch(e){$('err').textContent=e.message;$('save').disabled=false} }

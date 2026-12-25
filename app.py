@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.9.2."""
+"""Humanos vs IA · Servicio WSGI, versión 0.9.3."""
 import research as rs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
 from pathlib import Path
@@ -192,6 +192,35 @@ def change(c,d):
         schedule(c,p,trial)
     else:raise ValueError('Acción desconocida.')
     return {'p':p}
+def remove_clip(c,d):
+    v=int(d['v'])
+    c.execute('begin immediate')
+    clip=c.execute('select ext,filename from clips where id=?',(v,)).fetchone()
+    require(clip,'El vídeo ya no está en el banco.')
+    require(d.get('confirm')==f'V{v:04}' and d.get('filename')==clip['filename'],'Confirma el vídeo que quieres eliminar.')
+    counts=[c.execute('select count(*) from '+table+' where v=?'+condition,(v,)).fetchone()[0]
+            for table,condition in [('readings',''),('follow',' and answer is not null'),('runs','')]]
+    require(d.get('counts')==counts,'Han cambiado las valoraciones. Actualiza la página y vuelve a comprobarlas.')
+    people=[r[0] for r in c.execute('select p from tasks where v=?',(v,))]
+    for table in ('history','votes','runs','diagnoses','meta','follow','readings','tasks'):
+        c.execute('delete from '+table+' where v=?',(v,))
+    c.execute('delete from clips where id=?',(v,))
+    for person in people:
+        c.execute('update people set quota=(select count(*) from tasks where p=?) where id=?',(person,person))
+        for t in (0,1):schedule(c,person,t)
+    path=DATA/'videos'/f"{v}.{clip['ext']}"
+    staged=path.with_name(secrets.token_hex(16)+'.deleting')
+    moved=path.exists()
+    if moved:path.replace(staged)
+    try:c.commit()
+    except Exception:
+        if moved:staged.replace(path)
+        raise
+    if moved:
+        try:staged.unlink()
+        except OSError:return {'warning':'Vídeo retirado del banco. Queda un archivo .deleting pendiente de retirar del disco del servidor.'}
+    return {'deleted':v}
+
 def upload(stream,size,ext,filename,code,source):
     rs.validate_reference(code,source,LABELS)
     require(ext in ('mp4','webm','mov','m4v') and 0<size<=2*1024**3,'Usa MP4, MOV, M4V o WebM de hasta 2 GB.')
@@ -319,7 +348,7 @@ def application(env,respond):
                 else:c.execute('begin')
                 current=stage(c,p,t)
                 second=current['second']
-                if method=='GET' and path=='/phase':return send(current)
+                if method=='GET' and path=='/phase':return send(dict(current,total=c.execute('select count(*) from tasks where p=?',(p,)).fetchone()[0]))
                 if method=='GET' and path!='/state' and current['stage'] in ('waiting','done'):return fail()
             if method=='GET':
                 if path=='/state':return send(dict(getstate(c,p,t,current=current if p else None),username=username,account_id=uid))
@@ -360,6 +389,7 @@ def application(env,respond):
                 if op!='read' or (d.get('p'),d.get('trial'))!=(p,t):return fail()
                 require(current['stage'] in ('first','second'),'No hay una sesión abierta. Actualiza la página.')
                 result=rs.follow_save(c,d,TYPES) if second else change(c,d)
+            elif op=='remove_clip':result=remove_clip(c,d)
             elif op=='enter':
                 target=d['p'];test=d['trial']
                 require(test in (0,1) and c.execute('select 1 from people where active=1 and id=?',(target,)).fetchone(),'Perfil inactivo.')
@@ -400,7 +430,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.9.2',ORIGIN,flush=True)
+        print('Humanos vs IA 0.9.3',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

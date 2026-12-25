@@ -102,7 +102,7 @@ function researchPage(){
  '<article><div class=line><h2>Banco de vídeos</h2><div class=actions>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+'</div></div><p>Cada sesión cuenta investigadores distintos con valoración enviada. Se excluyen los casos reconocidos y los pendientes. Los recuentos corresponden al modo seleccionado. El diagnóstico de referencia y su procedencia solo se muestran en administración e investigación.</p>'+
  table('Vídeo|1.ª sesión|2.ª sesión|Paciente|Edad|Ficha|Referencia|ChatGPT|Gemini|Claude',data.clips.map(c=>{
  const a=data.meta[c.id]||{}
- return '<tr><td>'+thumbnail(c.id)+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
+ return '<tr><td>'+thumbnail(c.id)+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+removeButton(c.id)+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
@@ -209,10 +209,26 @@ function thumbnails(){
  observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){observer.unobserve(e.target);show(e.target)}}),{rootMargin:'200px'})
  document.querySelectorAll('.thumb video').forEach(v=>observer.observe(v))
 }
+function removeButton(v){return button('Eliminar vídeo','confirmRemoval('+v+')','danger')}
+function confirmRemoval(v){
+ if(dirty.size)return notify('Guarda antes los cambios de IA.')
+ const clip=data.clips.find(c=>c.id===v)
+ const counts=[data.reads.filter(r=>r.v===v).length,data.follow.filter(r=>r.v===v&&r.stamp).length,data.runs.filter(r=>r.v===v).length]
+ modal('<h2>¿Eliminar '+id(v)+' del banco?</h2><p><strong>'+esc(clip.filename||'Sin nombre')+'</strong></p><p>Se borrarán el archivo del servidor, su ficha, la referencia diagnóstica y los registros de estudio y pruebas asociados.</p><div class=stats>'+stat(counts[0],'1.ª sesión')+stat(counts[1],'2.ª sesión')+stat(counts[2],'Registros de IA')+'</div><p>El vídeo desaparecerá de ambas sesiones para todos los investigadores. Esta acción es irreversible.</p><div class=actions><button type=button id=cancelRemoval autofocus>Cancelar</button><button type=button id=deleteNow class=danger>Eliminar definitivamente</button></div>')
+ $('cancelRemoval').onclick=()=>$('modal').close()
+ $('deleteNow').onclick=async e=>{
+  const btn=e.currentTarget
+  btn.disabled=true
+  try{
+   const result=await post({op:'remove_clip',v,confirm:id(v),filename:clip.filename,counts})
+   $('modal').close();await load();render();notify(result.warning||'Vídeo eliminado del banco.')
+  }finally{btn.disabled=false}
+ }
+}
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
  return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
- data.clips.map(c=>'<div class="line videoTitle">'+thumbnail(c.id)+'<div style="flex:1;min-width:190px;overflow-wrap:anywhere"><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
+ data.clips.map(c=>'<div class="line videoTitle">'+thumbnail(c.id)+'<div style="flex:1;min-width:190px;overflow-wrap:anywhere"><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
