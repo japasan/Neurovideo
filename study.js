@@ -92,17 +92,47 @@ async function saveInterval(e){
  await post({op:'interval',days})
  await load();render();notify('Intervalo guardado')
 }
-function reviewCounts(c,t){
- return c.reviews[t].map(n=>'<td><strong class="badge '+(n?'':'gray')+'">'+n+'</strong></td>').join('')
+function researchResult(answer){
+ if(!answer)return {status:'Pendiente',tone:'pending'}
+ if(answer.estado==='EXCLUIDO_RECONOCIDO')return {status:'Excluido',tone:'excluded'}
+ if(answer.naturaleza==='IND')return {status:'No valorable',tone:'excluded'}
+ if(answer.naturaleza==='NE')return {status:'No',tone:'negative'}
+ return {status:'Sí',tone:'positive',code:answer.codigo_ilae}
+}
+function outcome(x){
+ return '<span class="outcome '+x.tone+'">'+x.status+'</span>'
+}
+function humanResult(answer){
+ const x=researchResult(answer)
+ return '<td>'+outcome(x)+'</td><td>'+(x.code?label(x.code):'—')+'</td>'
+}
+function aiResult(run){
+ const k=run?.code
+ const x=researchResult(k?{naturaleza:['NE','IND'].includes(k)?k:'E',codigo_ilae:k}:null)
+ return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+'</td>'
+}
+function researchBank(t){
+ if(!data.clips.length)return '<p class=empty>Incorpora vídeos desde Administración.</p>'
+ const byCase=list=>new Map(list.filter(r=>r.trial===t).map(r=>[r.v+':'+r.p,r.answer]))
+ const first=byCase(data.reads),second=byCase(data.follow)
+ const runs=new Map(data.runs.map(r=>[[r.v,r.model,r.n].join(':'),r]))
+ return data.clips.map(c=>{
+  const v=c.id,ref=data.diagnoses[v]
+  const readers=data.people.map(p=>{
+   const key=v+':'+p.id,a=first.get(key),b=second.get(key)
+   if(!p.active&&!a&&!b)return ''
+   return '<tr><th scope=row>'+personName(p)+'<small>'+id(p.id,'I')+(p.active?'':' · Baja')+'</small></th>'+humanResult(a)+humanResult(b)+'</tr>'
+  }).join('')
+  const human='<table class=peopleResults aria-label="Investigadores '+id(v)+'"><thead><tr><th rowspan=2 scope=col>Investigador</th><th colspan=2 scope=colgroup>1.ª sesión</th><th colspan=2 scope=colgroup>2.ª sesión</th></tr><tr>'+('<th scope=col>Crisis</th><th scope=col>Tipo ILAE 2025</th>').repeat(2)+'</tr></thead><tbody>'+(readers||'<tr><td colspan=5>Sin investigadores</td></tr>')+'</tbody></table>'
+  const ai='<table class=aiResults aria-label="Determinaciones de IA '+id(v)+'"><thead><tr><th scope=col>N.º</th>'+systems.map(m=>'<th scope=col>'+m+'</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr><th scope=row>'+n+'</th>'+systems.map(m=>aiResult(runs.get([v,m,n].join(':')))).join('')+'</tr>').join('')+'</tbody></table>'
+  return '<section class=videoReport><div class=reportHead>'+thumbnail(v)+'<div><strong>'+id(v)+' · '+esc(c.filename||'Sin nombre')+'</strong><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(ref?data.sources[ref.source]:'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></section>'
+ }).join('')
 }
 function researchPage(){
  const t=selectedMode()
- return title('Investigación','Gestión de las lecturas y del patrón de referencia.',modes())+
+ return title('Investigación','Consulta las valoraciones de cada vídeo y su diagnóstico de referencia.',modes())+
  '<article><h2>Progreso por sesión</h2>'+table('Investigador|1.ª sesión|2.ª sesión',active().map(p=>'<tr><td>'+personName(p)+'</td>'+sessionProgress(p,t)+'</tr>').join(''),'Sin investigadores activos.')+'</article>'+
- '<article><div class=line><h2>Banco de vídeos</h2><div class=actions>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+'</div></div><p>Cada sesión cuenta investigadores distintos con valoración enviada. Se excluyen los casos reconocidos y los pendientes. Los recuentos corresponden al modo seleccionado. El diagnóstico de referencia y su procedencia solo se muestran en administración e investigación.</p>'+
- table('Vídeo|1.ª sesión|2.ª sesión|Paciente|Edad|Ficha|Referencia|ChatGPT|Gemini|Claude',data.clips.map(c=>{
- const a=data.meta[c.id]||{}
- return '<tr><td>'+thumbnail(c.id)+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+removeButton(c.id)+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
+ '<article><div class=line><h2>Banco de vídeos</h2>'+button('Actualizar resultados','go(4)')+'</div><p>Valoraciones de '+(t?'pruebas':'estudio')+' por investigador. Las cinco consultas de cada IA son comunes a ambos modos. Pulsa la miniatura para reproducir el vídeo.</p>'+researchBank(t)+'</article>'
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
@@ -227,7 +257,7 @@ function confirmRemoval(v){
 }
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
- return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
+ return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
  data.clips.map(c=>'<div class="line videoTitle">'+thumbnail(c.id)+'<div style="flex:1;min-width:190px;overflow-wrap:anywhere"><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }

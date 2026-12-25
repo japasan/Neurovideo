@@ -37,7 +37,7 @@ def metadata(c):
     return dict(meta={r[0]:json.loads(r[1]) for r in c.execute('select * from meta')},
        diagnoses={r['v']:dict(r) for r in c.execute('select * from diagnoses')},sources=SOURCES,
        runs=rows(c,'select * from runs order by v,model,n'),votes=rows(c,'select * from votes order by v,slot'),
-       follow=rows(c,'select p,v,trial,arm,due,stamp from follow order by ord'))
+       follow=[dict(r,answer=json.loads(r['answer']) if r['answer'] else None) for r in c.execute('select p,v,trial,arm,due,stamp,answer from follow order by ord')])
 def reference(votes):
     if len(votes)<2:return ''
     if votes[0]['code']==votes[1]['code']:return votes[0]['code']

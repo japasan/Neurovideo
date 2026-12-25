@@ -1,4 +1,4 @@
-HUMANOS VS IA   ·   0.9.3
+HUMANOS VS IA   ·   0.9.4
 
 INICIO EN MAC
 Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
@@ -11,7 +11,7 @@ otro administrador activo para restablecerlas desde la interfaz.
 Cierra sesión y detén la aplicación con Control+C.
 
 DATOS
-La versión 0.9.3 conserva la carpeta humanos_080 de la serie 0.8.
+La versión 0.9.4 conserva la carpeta humanos_080 de la serie 0.8.
 Haz copia del directorio completo antes de actualizar. Las instalaciones
 nuevas empiezan con una cuenta de administración y el banco vacío.
 
@@ -73,24 +73,31 @@ Para internet utiliza README.md y render.yaml. No publiques
 bases, archivos de pacientes ni secretos en el repositorio. Validar primero
 con material sintético. Revisa antes el alojamiento y los controles con el centro.
 
-ACTUALIZACIÓN 0.9.3
+ACTUALIZACIÓN 0.9.4
 En Administración, al incorporar uno o varios vídeos, selecciona el código
 ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
-no epiléptico y es una opción interna del estudio. En Administración o
-Investigación puedes editar la referencia. Los dictámenes históricos se
+no epiléptico y es una opción interna del estudio. En Administración puedes editar la referencia. Los dictámenes históricos se
 conservan. Si existe un código adjudicado se propone al completar la ficha.
 Confirma la procedencia en los vídeos antiguos. La nueva referencia tiene
 prioridad en el análisis y se exporta en videos.csv. Las cuentas de
 investigador no reciben la referencia. Los campos de experiencia se han
 retirado de los formularios y exportaciones sin borrar datos históricos.
 
-VERSIÓN 0.9.3
+VERSIÓN 0.9.4
 En Naturaleza del episodio elige Sí o No antes de puntuar. Sí habilita
 6–10 y No habilita 1–5. No valorable deja sin puntuación el episodio.
 Al cambiar la respuesta se descartan los datos incompatibles.
 
-En Administración o Investigación, Eliminar vídeo muestra los recuentos
+En Administración, Eliminar vídeo muestra los recuentos
 de ambas sesiones y de IA. La confirmación definitiva borra la copia del
 servidor, la ficha, el diagnóstico de referencia y todos los registros
 asociados, incluidas las pruebas. Solo puede hacerlo un administrador.
 Revisa los datos antes de confirmar. La acción es irreversible.
+
+INVESTIGACIÓN · BANCO DE VÍDEOS
+Cada vídeo muestra una fila por investigador y una columna por IA con
+cinco consultas numeradas. El selector Estudio / Pruebas filtra las
+lecturas humanas. Los registros de IA son comunes. Los investigadores
+de baja aparecen si tienen alguna respuesta para el vídeo.
+La miniatura abre el reproductor. Para editar, eliminar o importar datos
+de IA mediante CSV, utiliza Administración.
