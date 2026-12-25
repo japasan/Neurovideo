@@ -9,7 +9,14 @@ function inputField(k,t,x='',attrs=''){
  return '<label>'+t+'<input autocomplete="off" name="'+k+'" '+attrs+' value="'+esc(x)+'"></label>'
 }
 function selectField(k,t,options,x,required=false){
- return '<label>'+t+'<select name="'+k+'" '+(required?'required':'')+'>'+opt('','Selecciona',x)+options.map(a=>Array.isArray(a)?opt(a[0],a[1],x):opt(a,a,x)).join('')+'</select></label>'
+ return '<label>'+t+'<select name="'+k+'" '+(required?'required':'')+'>'+opt('','Selecciona',x)+(k==='code'?groupedCodes(options,x):options.map(a=>Array.isArray(a)?opt(a[0],a[1],x):opt(a,a,x)).join(''))+'</select></label>'
+}
+function groupedCodes(options,value){
+ const groups=[['1','1 · Focal'],['2','2 · Desconocida si focal o generalizada'],['3','3 · Generalizada'],['3.1','3.1 · Ausencias'],['3.2','3.2 · Tónico-clónicas'],['3.3','Otras generalizadas'],['4','4 · Sin clasificar'],['','Otras respuestas']]
+ return groups.map(([key,title])=>{
+  const items=options.filter(([k])=>(k.startsWith('3.')?k.slice(0,3):/^\d/.test(k)?k[0]:'')===key)
+  return items.length?'<optgroup label="'+esc(title)+'">'+items.map(([k,t])=>opt(k,t,value)).join('')+'</optgroup>':''
+ }).join('')
 }
 function codes(){return Object.keys(data.labels).sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).map(k=>[k,k+' · '+data.labels[k]])}
 function submits(t){return '<div class=actions><button type=submit class=primary>'+t+'</button>'+cancel+'</div></form>'}
@@ -60,20 +67,30 @@ function refCell(v){
  const r=data.diagnoses[v]
  return '<div style="white-space:normal;min-width:190px;margin:6px 0"><b>'+label(r?.code||oldCode(v))+'</b><br><small>'+esc(r?data.sources[r.source]:'Procedencia pendiente')+'</small><br>'+button(r?'Editar referencia':'Completar referencia','diagnosis('+v+')')+'</div>'
 }
-function plan(p){
- const t=selectedMode()
- modal('<h2>Programar segunda sesión</h2><p>'+personName(person(p))+' · '+(t?'Pruebas':'Estudio')+'</p><form id=planForm><div class=grid>'+
- inputField('percent','Repetición sin ayuda (%)',20,'required type=number min=0 max=100')+inputField('days','Espera desde hoy (días)',t?0:21,'required type=number min='+(t?0:1))+'</div>'+
- '<label><input type=checkbox name=assist> Sortear los demás casos entre ayuda de IA y control</label>'+
- '<p>La repetición toma una muestra aleatoria sin ayuda. Se incluye al menos un vídeo si el porcentaje es positivo y se agrupan los del mismo paciente. Con el sorteo, los pacientes restantes se reparten entre dos brazos. Solo el brazo asistido verá las tres respuestas iniciales de IA.</p><p class=sideline>Los casos aparecerán en otro orden y con códigos nuevos. La asignación queda fijada. Completa antes los metadatos y todas las lecturas iniciales.</p>'+submits('Programar sesión'))
- $('planForm').onsubmit=async e=>{
-  const a=fields(e);const result=await post({op:'plan',p,trial:t,percent:+a.percent,days:+a.days,assist:!!a.assist})
-  $('modal').close();await load();render();notify(result.count+' casos programados · '+result.due)
- }
+function sessionProgress(p,t=0){
+ const total=data.clips.length
+ const first=data.reads.filter(r=>r.p===p.id&&r.trial===t).length
+ const second=data.follow.filter(r=>r.p===p.id&&r.trial===t&&r.stamp).length
+ return [first,second].map(n=>'<td><b>'+n+' / '+total+'</b><br><small>'+(total-n)+' pendientes</small></td>').join('')
 }
-async function secondSession(p){
- if(!confirm('¿Iniciar la sesión de '+person(p).name+'?'))return
- await post({op:'enter',p,trial:selectedMode(),second:true});location.reload()
+function localDate(value){
+ return new Date(value.replace(' ','T')+'Z').toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'medium'})
+}
+function readerStage(p){
+ const x=data.stages[p.id]
+ return '<td><b>'+({first:'Primera sesión',waiting:'En espera',second:'Segunda sesión',done:'Completado'})[x.stage]+'</b>'+(x.opens?'<br><small>Apertura · '+localDate(x.opens)+'</small>':'')+'</td>'
+}
+function sessionPanel(){
+ const people=active().map(p=>data.stages[p.id].stage)
+ return '<article><div class=line><h2>Segunda sesión automática</h2>'+button('Actualizar progreso','go(3)')+'</div><p>El plazo comienza cuando cada investigador cierra el último caso de la primera sesión, incluidos los excluidos. En pruebas, el acceso es inmediato.</p>'+
+ '<form class=actions onsubmit="saveInterval(event)"><label>Espera en días <input name=days style="width:95px" type=number min=0 max=365 step=1 required value="'+data.days+'"></label><button class=primary>Guardar intervalo</button></form><p><small>El cambio se aplica a quienes aún no han terminado la primera sesión. Las fechas ya asignadas se conservan. Horas locales del dispositivo.</small></p><div class=actions>'+
+ ['Primera sesión','En espera','Segunda sesión','Completado'].map((name,i)=>'<span class=badge>'+name+' · '+people.filter(x=>x===['first','waiting','second','done'][i]).length+'</span>').join('')+'</div></article>'
+}
+async function saveInterval(e){
+ e.preventDefault()
+ const days=Number(e.target.elements.days.value)
+ await post({op:'interval',days})
+ await load();render();notify('Intervalo guardado')
 }
 function reviewCounts(c,t){
  return c.reviews[t].map(n=>'<td><strong class="badge '+(n?'':'gray')+'">'+n+'</strong></td>').join('')
@@ -81,14 +98,11 @@ function reviewCounts(c,t){
 function researchPage(){
  const t=selectedMode()
  return title('Investigación','Gestión de las lecturas y del patrón de referencia.',modes())+
- '<article><h2>Segunda sesión</h2><p>Programa tras la lectura inicial. Los casos reconocidos se excluyen. La fecha de apertura se calcula en UTC.</p>'+
- table('Investigador|Iniciales cerradas|Repetición|Con IA|Control|Segunda sesión|Acción',active().map(p=>{
- const a=data.follow.filter(r=>r.p===p.id&&r.trial===t),total=myTasks(p.id).length,n=data.reads.filter(r=>r.p===p.id&&r.trial===t).length
- return '<tr><td>'+personName(p)+'</td><td>'+n+' / '+total+'</td>'+['Repetición','Con IA','Control'].map(arm=>'<td>'+a.filter(r=>r.arm===arm).length+'</td>').join('')+'<td>'+(a.length?a.filter(r=>r.stamp).length+' / '+a.length+' · '+a[0].due:'Sin programar')+'</td><td>'+(a.length?button('Abrir sesión','secondSession('+p.id+')','primary'):!t&&data.released.includes(p.id)?'Sesión cerrada':total&&n===total?button('Programar','plan('+p.id+')')+(t?'':button('Cerrar sin repetir','releaseResults('+p.id+')')):'Pendiente')+'</td></tr>'}).join(''),'Crea un perfil en Administración.')+'</article>'+
+ '<article><h2>Progreso por sesión</h2>'+table('Investigador|1.ª sesión|2.ª sesión',active().map(p=>'<tr><td>'+personName(p)+'</td>'+sessionProgress(p,t)+'</tr>').join(''),'Sin investigadores activos.')+'</article>'+
  '<article><div class=line><h2>Banco de vídeos</h2><div class=actions>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+'</div></div><p>Cada sesión cuenta investigadores distintos con valoración enviada. Se excluyen los casos reconocidos y los pendientes. Los recuentos corresponden al modo seleccionado. El diagnóstico de referencia y su procedencia solo se muestran en administración e investigación.</p>'+
  table('Vídeo|1.ª sesión|2.ª sesión|Paciente|Edad|Ficha|Referencia|ChatGPT|Gemini|Claude',data.clips.map(c=>{
  const a=data.meta[c.id]||{}
- return '<tr><td>'+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
+ return '<tr><td>'+thumbnail(c.id)+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
@@ -134,14 +148,9 @@ async function batchAI(el){
  const r=await post({op:'batch',csv:await file.text()})
  await load();render();notify(r.count+' respuestas importadas')
 }
-function releaseResults(p){
- if(confirm('Al cerrar no se podrá programar una segunda sesión de estudio para este lector. ¿Cerrar sin segunda sesión?'))applyChange({op:'release',p})
-}
-
 const dirty=new Set()
 window.addEventListener('beforeunload',event=>{if(dirty.size){event.preventDefault();event.returnValue=''}})
 async function logout(){if(leave()){dirty.clear();await post({op:'logout'});location.reload()}}
-async function nextRound(){await post({op:'next'});location.reload()}
 function credentials(user){
  return '<h3>Acceso personal</h3><div class=grid>'+inputField('username','Usuario',user?.username,'required minlength=3 maxlength=48 autocapitalize=none spellcheck=false')+'<p class=compact>Usa de 3 a 48 letras sin tildes, números, punto, guion o guion bajo.</p>'+passwordFields(!!user)+'</div>'
 }
@@ -175,11 +184,36 @@ function myPassword(){
  modal('<h2>Cambiar contraseña</h2><p>'+esc(data.username)+' · Deberás volver a entrar.</p><form id=passBox><label>Contraseña actual<input name=current type=password autocomplete=current-password required></label><div class=grid>'+passwordFields(false)+'</div>'+submits('Guardar y salir'))
  $('passBox').onsubmit=async e=>{e.preventDefault();await post({op:'password',...checkedCredentials(e.target)});location.reload()}
 }
+function thumbnail(v){
+ return '<button type=button class=thumb aria-label="Reproducir '+id(v)+'" onclick="preview('+v+')"><video muted playsinline preload="none" data-clip="'+v+'"></video><span>▶</span></button>'
+}
+let observer
+function thumbnails(){
+ observer?.disconnect()
+ const show=v=>{
+  v.onerror=()=>{v.style.display='none'}
+  v.onloadeddata=()=>{
+   if(!v.isConnected||!v.videoWidth)return
+   const frame=document.createElement('canvas')
+   frame.width=288;frame.height=188;frame.style.cssText='width:100%;height:100%;display:block'
+   const scale=Math.min(frame.width/v.videoWidth,frame.height/v.videoHeight)
+   const w=v.videoWidth*scale,h=v.videoHeight*scale
+   frame.getContext('2d').drawImage(v,(288-w)/2,(188-h)/2,w,h)
+   v.replaceWith(frame)
+   v.onloadeddata=v.onerror=null
+   v.removeAttribute('src');v.load()
+  }
+  v.preload='auto';v.src='/video/'+v.dataset.clip+'#t=0.1'
+ }
+ if(!window.IntersectionObserver){document.querySelectorAll('.thumb video').forEach(show);return}
+ observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){observer.unobserve(e.target);show(e.target)}}),{rootMargin:'200px'})
+ document.querySelectorAll('.thumb video').forEach(v=>observer.observe(v))
+}
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
  return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
- data.clips.map(c=>'<div class="line videoTitle"><div><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+button('Detalles IA','models('+c.id+')')+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
- '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Para el análisis de reproducibilidad completa también la versión, entrada, instrucciones y ajustes en Detalles IA. Los campos vacíos son datos pendientes.</p>'
+ data.clips.map(c=>'<div class="line videoTitle">'+thumbnail(c.id)+'<div style="flex:1;min-width:190px;overflow-wrap:anywhere"><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
+ '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
  const key=v+'_'+i+'_'+n,r=runAt(v,systems[i],n)
@@ -188,7 +222,7 @@ function runDetails(v,i,n){
 }
 function cells(v,i,n){
  const key=v+'_'+i+'_'+n,r=runAt(v,systems[i],n),k=r?.code||'',nature=['NE','IND',''].includes(k)?k:'E'
- const pick=(j,title,opts,value)=>'<td><select id="r'+key+j+'" aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" onchange="gridEdit(\''+key+'\',\''+j+'\')" '+(j==='a'&&nature==='IND'||['c','d'].includes(j)&&['NE','IND'].includes(nature)?'disabled':'')+'>'+opt('','—',value)+opts.map(([x,t])=>opt(x,t,value)).join('')+'</select></td>'
+ const pick=(j,title,opts,value)=>'<td><select id="r'+key+j+'" aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" onchange="gridEdit(\''+key+'\',\''+j+'\')" '+(j==='a'&&nature==='IND'||['c','d'].includes(j)&&['NE','IND'].includes(nature)?'disabled':'')+'>'+opt('','—',value)+(j==='c'?groupedCodes(opts,value):opts.map(([x,t])=>opt(x,t,value)).join(''))+'</select></td>'
  return pick('b','Crisis',[['E','Sí'],['NE','No'],['IND','NV']],nature)+pick('a','Seguridad epilepsia',Array.from({length:10},(_,i)=>[i+1,i+1]),r?.seguridad_epilepsia)+pick('c','Código',codes().filter(a=>!['IND','NE'].includes(a[0])),nature==='E'?k:'')+pick('d','Seguridad código',[0,1,2,3,4,5,'NV'].map(x=>[x,x]),r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)
 }
 function picks(key){return [...'bacdxy'].map(j=>$('r'+key+j))}

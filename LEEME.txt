@@ -1,4 +1,4 @@
-HUMANOS VS IA   ·   0.8.3
+HUMANOS VS IA   ·   0.9.2
 
 INICIO EN MAC
 Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
@@ -11,15 +11,9 @@ otro administrador activo para restablecerlas desde la interfaz.
 Cierra sesión y detén la aplicación con Control+C.
 
 DATOS
-La versión 0.8 abre ~/NeuroVideo_Datos/humanos_080. Empieza sin vídeos,
-lecturas ni investigadores. No importa archivos de versiones anteriores.
-Las siguientes aperturas conservan la información de esta versión.
-Para retirar los datos locales de versiones anteriores, cierra las aplicaciones
-y ejecuta Borrar_datos_anteriores.command o python3 limpiar_anterior.py.
-Revisa las rutas mostradas antes de escribir BORRAR. Se borran las bases
-anteriores reconocidas y sus copias gestionadas de vídeos. Esta acción
-no se puede deshacer. No toca los originales, ZIP anteriores, copias de
-seguridad externas ni la carpeta humanos_080.
+La versión 0.9.2 conserva la carpeta humanos_080 de la serie 0.8.
+Haz copia del directorio completo antes de actualizar. Las instalaciones
+nuevas empiezan con una cuenta de administración y el banco vacío.
 
 CUENTAS
 Los administradores crean investigadores y otros administradores, actualizan
@@ -41,17 +35,37 @@ incorporarlo, aunque haya cambiado de nombre. El programa indica el código
 del duplicado. Una nueva compresión, un recorte o cambios de metadatos pueden
 generar un archivo distinto. No se comparan pacientes ni escenas similares.
 
-Todos los investigadores activos reciben todo el banco para la primera
-sesión. Investigación > Banco de vídeos muestra por separado las valoraciones
-de investigadores distintos en cada sesión. El selector Estudio / Pruebas
-cambia los recuentos. Se incluyen lecturas enviadas, incluso las marcadas
-no valorables, y se excluyen pendientes y exclusiones por reconocimiento.
-Los participantes dados de baja conservan su historial. Vuelve a pulsar la
-pestaña Investigación para actualizar los recuentos. La segunda sesión se
-programa tras la primera y puede incluir repetición o valoración asistida.
+La segunda sesión se abre automáticamente para cada participante al
+transcurrir el plazo desde el cierre del último caso de su primera sesión.
+En Administración puedes ajustar la espera de 0 a 365 días. Por defecto
+son 21 días de 24 horas. Los cambios respetan las fechas ya asignadas.
+Las pruebas usan cero días. Las fechas se muestran en la hora local del
+dispositivo. La pantalla en espera comprueba la apertura cada 15 segundos
+mientras esté visible. Si caduca el acceso, vuelve a identificarte.
 
-Para cada IA guarda sus cinco determinaciones, versión y fecha. Completa
-también Detalles IA para documentar la reproducibilidad. No se envían
+La lista de vídeos permanece oculta durante la espera y al terminar.
+Se cuentan como cerrados los casos excluidos por reconocimiento.
+
+Cada sesión incluye todos los vídeos en orden aleatorio por persona.
+La segunda utiliza códigos distintos y no muestra ayuda de IA. Cada
+respuesta enviada se cierra. Se conservan las exclusiones por reconocimiento
+y las respuestas históricas. Los casos excluidos cuentan como cerrados
+en el progreso, pero no como valoraciones clínicas del banco.
+
+Se recomienda terminar de cargar el banco antes de iniciar la recogida.
+Añadir vídeos puede reordenar los pendientes e incorpora esos vídeos a
+ambas sesiones. Al añadir vídeos se reabre la primera sesión para esos
+casos. Tras cerrarlos se recalcula la fecha desde el último cierre. Si ya
+se comenzó la segunda se retoma sin otra espera. Se conservan las respuestas.
+
+CLASIFICACIÓN ILAE 2025
+Todas las opciones aparecen juntas. Pulsa una vez en el código o en su
+denominación para seleccionarlo. Los encabezados con código se pueden
+elegir directamente. Al cambiar de código se reinicia la confianza.
+Puedes enviar tu clasificación en cualquier momento. No es obligatorio
+ver el vídeo completo si no lo necesitas.
+
+Para cada IA guarda sus cinco determinaciones, versión y fecha. No se envían
 vídeos a proveedores de IA. La primera determinación se utiliza en el
 análisis principal. En Análisis se pueden exportar las tablas y registros.
 
@@ -59,7 +73,7 @@ Para internet utiliza README.md y render.yaml. No publiques
 bases, archivos de pacientes ni secretos en el repositorio. Validar primero
 con material sintético. Revisa antes el alojamiento y los controles con el centro.
 
-ACTUALIZACIÓN 0.8.3
+ACTUALIZACIÓN 0.9.2
 En Administración, al incorporar uno o varios vídeos, selecciona el código
 ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
 no epiléptico y es una opción interna del estudio. En Administración o

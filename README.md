@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.8.3
+# Humanos vs IA · 0.9.2
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.8.3 desde 0.8.x
+## Actualizar a 0.9.2 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las
@@ -49,3 +49,11 @@ No ejecutes el limpiador de datos durante la actualización. Revisa las
 referencias pendientes en Administración. Se admiten contraseñas de 6 a
 128 caracteres. Para el acceso por Internet recomendamos claves largas
 y únicas, especialmente para los administradores.
+
+La apertura individual sustituye al selector global. La actualización
+conserva los datos y calcula las fechas de quienes completaron la primera
+sesión con una espera inicial de 21 días desde el último caso cerrado.
+Si la segunda sesión ya estaba activa en 0.9.0, se conserva el acceso de
+quienes terminaron la primera. El plazo configurable en Administración
+solo afecta a cierres futuros. Consulta LEEME.txt para las pruebas y los
+cambios del banco durante el estudio.

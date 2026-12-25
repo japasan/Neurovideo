@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.8.3."""
+"""Humanos vs IA · Servicio WSGI, versión 0.9.2."""
 import research as rs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
 from pathlib import Path
@@ -52,7 +52,15 @@ def init():
             global FIRST_LOGIN
             account(c,None,ADMIN_USER,ADMIN_KEY)
             FIRST_LOGIN=True
-        for person in rows(c,'select id from people where active=1'):assign(c,person['id'])
+        c.execute('create table if not exists study_phase(id integer primary key, phase integer check(phase in (1,2)))')
+        first=c.execute('insert or ignore into study_phase values(1,1)').rowcount
+        c.execute('create table if not exists protocol(id integer primary key, days integer not null)')
+        migrate=c.execute('insert or ignore into protocol values(1,21)').rowcount
+        c.execute('create table if not exists openings(p integer references people,trial integer,finished text,opens text,primary key(p,trial))')
+        legacy=migrate and c.execute('select phase from study_phase where id=1').fetchone()[0]==2
+        for person in rows(c,'select id from people where active=1'):
+            assign(c,person['id'],first)
+            for t in (0,1):schedule(c,person['id'],t,legacy)
 def derive(password,salt):
     return hashlib.pbkdf2_hmac('sha256',password.encode('utf-8'),salt,650000)
 def account(c,person,username,password,uid=0):
@@ -73,19 +81,70 @@ def account(c,person,username,password,uid=0):
     return uid
 
 def rows(c,q,args=()):return [dict(x) for x in c.execute(q,args)]
-def assign(c,p):
+def days(c):
+    return c.execute('select days from protocol where id=1').fetchone()[0]
+
+def schedule(c,p,t,legacy=False):
+    total=c.execute('select count(*) from tasks where p=?',(p,)).fetchone()[0]
+    count,finished=c.execute('select count(*),max(stamp) from readings where p=? and trial=?',(p,t)).fetchone()
+    if not total or count<total:
+        c.execute('delete from openings where p=? and trial=?',(p,t))
+        c.execute('update follow set due=NULL where p=? and trial=? and answer is null and due is not null',(p,t))
+        return
+    if c.execute('select 1 from openings where p=? and trial=?',(p,t)).fetchone():return
+    started=c.execute('select min(stamp) from follow where p=? and trial=? and answer is not null',(p,t)).fetchone()[0]
+    delay=0 if t or legacy or started else days(c)
+    opens=c.execute('select datetime(?,?)',(finished,f'+{delay} days')).fetchone()[0]
+    c.execute('insert into openings values(?,?,?,?)',(p,t,finished,opens))
+    c.execute('update follow set due=? where p=? and trial=? and answer is null',(opens,p,t))
+
+def stage(c,p,t):
+    row=c.execute('select finished,opens,opens<=CURRENT_TIMESTAMP from openings where p=? and trial=?',(p,t)).fetchone()
+    if not row:return dict(stage='first',second=False,opens=None)
+    done=not c.execute('select 1 from follow where p=? and trial=? and answer is null',(p,t)).fetchone()
+    return dict(stage='done' if done else 'second' if row[2] else 'waiting',second=bool(row[2]),opens=row[1],finished=row[0])
+
+def prepare_repeat(c,p,t,reset=False):
+    first=[r[0] for r in c.execute('select v from tasks where p=? order by ord',(p,))]
+    existing={r['v']:r for r in c.execute('select v,answer from follow where p=? and trial=?',(p,t))}
+    if not reset and len(existing)==len(first):return
+    # Keep submitted records intact, including any historical assisted readings.
+    fixed=[v for v,r in existing.items() if r['answer']]
+    pending=[v for v in first if v not in fixed]
+    rng=random.SystemRandom()
+    rng.shuffle(pending)
+    while len(pending)>1 and not fixed and pending==first:rng.shuffle(pending)
+    for n,v in enumerate(pending,len(first)+1):
+        if v in existing:
+            c.execute("update follow set ord=?,arm='Repetición',hints='{}',due=date('now') where p=? and trial=? and v=?",(n,p,t,v))
+        else:
+            alias=secrets.randbelow(900000000)+100000000
+            while c.execute('select 1 from follow where alias=?',(alias,)).fetchone():
+                alias=secrets.randbelow(900000000)+100000000
+            c.execute("insert into follow(p,v,trial,alias,ord,arm,due,hints) values(?,?,?,?,?,'Repetición',date('now'),'{}')",(p,v,t,alias,n))
+
+def assign(c,p,reset=False):
     c.execute('update people set quota=(select count(*) from clips) where id=?',(p,))
     ids=[r[0] for r in c.execute('select id from clips where id not in (select v from tasks where p=?)',(p,))]
     random.SystemRandom().shuffle(ids)
     pos=c.execute('select coalesce(max(ord),0) from tasks where p=?',(p,)).fetchone()[0]
     for i,v in enumerate(ids):c.execute('insert into tasks values(?,?,?)',(p,v,pos+i+1))
+    if ids or reset:
+        pending=[r[0] for r in c.execute('select v from tasks where p=? and v not in (select v from readings where p=? and trial=0)',(p,p))]
+        random.SystemRandom().shuffle(pending)
+        for i,v in enumerate(pending,1):
+            c.execute('update tasks set ord=? where p=? and v=?',(pos+len(ids)+i,p,v))
+    for t in (0,1):
+        prepare_repeat(c,p,t,reset)
+        if ids:schedule(c,p,t)
+
 def state(c):
-    return dict(admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
+    return dict(days=days(c),stages={i:stage(c,i,0) for i, in c.execute('select id from people')},admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
 def txt(d,k,n=120):
     s=d[k];require(isinstance(s,str) and 0<len(s.strip())<=n,'Revisa los campos obligatorios.');return s.strip()
 def change(c,d):
     op=d['op'];p=int(d.get('p',0));v=int(d.get('v',0))
-    c.execute('BEGIN IMMEDIATE')
+    if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
     who=c.execute('select * from people where id=?',(p,)).fetchone()
     if p:require(who,'Investigador inexistente.')
     if op=='person':
@@ -103,19 +162,17 @@ def change(c,d):
         else:
             c.execute('delete from sessions where p=?',(p,))
 
-    elif op=='shuffle':
-        new=set(map(int,d['added']))
-        for rec in rows(c,'select id from people where active=1'):
-            i=rec['id']
-            batch=[r for r in rows(c,'select v,ord from tasks where p=? and not exists(select 1 from readings where p=tasks.p and v=tasks.v)',(i,)) if r['v'] in new]
-            order=[r['ord'] for r in batch]
-            random.SystemRandom().shuffle(order)
-            for r,o in zip(batch,order):c.execute('update tasks set ord=? where p=? and v=?',(o,i,r['v']))
+    elif op=='interval':
+        n=d['days']
+        require(type(n)==int and 0<=n<=365,'Indica un número entero de 0 a 365 días.')
+        c.execute('update protocol set days=? where id=1',(n,))
     elif op=='rename':
         require(c.execute('update clips set filename=? where id=?',(txt(d,'filename',512),v)).rowcount,'Vídeo no encontrado.')
     elif op=='clear':
         c.execute('delete from follow where trial=1 and p=?',(p,))
         c.execute('delete from readings where trial=1 and p=?',(p,))
+        prepare_repeat(c,p,1)
+        schedule(c,p,1)
     elif op=='read':
         require(who and who['active'] and c.execute('select 1 from tasks where p=? and v=?',(p,v)).fetchone(),'Asignación no disponible.')
         trial=int(d['trial']);a=d['answer']
@@ -132,6 +189,7 @@ def change(c,d):
             else:require(not t,'Tipo inesperado.')
         require(not c.execute('select 1 from readings where p=? and v=? and trial=?',(p,v,trial)).fetchone(),'La lectura ya se cerró.')
         c.execute('insert into readings(p,v,trial,answer) values(?,?,?,?)',(p,v,trial,json.dumps(a,ensure_ascii=False)))
+        schedule(c,p,trial)
     else:raise ValueError('Acción desconocida.')
     return {'p':p}
 def upload(stream,size,ext,filename,code,source):
@@ -170,7 +228,7 @@ if ONLINE:
 COOKIE='__Host-hvia' if ONLINE else 'hvia_local'
 failed=deque(maxlen=200)
 def digest(x):return hashlib.sha256(x.encode()).hexdigest()
-def getstate(c,p,t,second):
+def getstate(c,p,t,second=None,current=None):
     if not p:
         info=state(c)
         # One response per (person, video, session, trial). Exclusions and unanswered tasks are separate.
@@ -183,15 +241,17 @@ def getstate(c,p,t,second):
             video['reviews']=[[len(counts.get((video['id'],trial,index),())) for index in (0,1)] for trial in (0,1)]
         return info
     people=rows(c,'select * from people where id=?',(p,))
-    if second:
+    current=current or stage(c,p,t)
+    if current['stage'] in ('waiting','done'):
+        tasks,reads=[],[]
+    elif current['second']:
         tasks,reads=rs.follow_state(c,p,t)
     else:
         tasks=rows(c,'select * from tasks where p=? order by ord',(p,))
         reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings where p=? and trial=?',(p,t))]
     for r in reads:r['answer']={'estado':r['answer']['estado']}
     people[0]['quota']=len(tasks)
-    return dict(demo=False,default_id=p,reader=True,trial=t,labels=LABELS,people=people,tasks=tasks,reads=reads,second=second,hidden=True,
-        next_session=not second and bool(c.execute("select 1 from follow where p=? and trial=? and due<=date('now') and answer is null",(p,t)).fetchone()))
+    return dict(demo=False,default_id=p,reader=True,trial=t,labels=LABELS,people=people,tasks=tasks,reads=reads,hidden=True,**current)
 def sendfile(path,start,total):
     with path.open('rb') as f:
         f.seek(start)
@@ -254,13 +314,20 @@ def application(env,respond):
                and (s.p=0 or s.p in (select id from people where active=1))''',(sid,now)).fetchone()
             if not sess:return send({'locked':True}) if path=='/state' else fail()
             p,t,second,uid,username=sess
+            if p:
+                if method=='POST':c.execute('begin immediate')
+                else:c.execute('begin')
+                current=stage(c,p,t)
+                second=current['second']
+                if method=='GET' and path=='/phase':return send(current)
+                if method=='GET' and path!='/state' and current['stage'] in ('waiting','done'):return fail()
             if method=='GET':
-                if path=='/state':return send(dict(getstate(c,p,t,second),username=username,account_id=uid))
+                if path=='/state':return send(dict(getstate(c,p,t,current=current if p else None),username=username,account_id=uid))
                 if path=='/test' and p:return send((ROOT/'test.html').read_bytes(),'text/html; charset=utf-8')
                 if not re.fullmatch('/video/[0-9]+',path):return fail(404)
                 v=int(path.split('/')[-1])
                 if p and second:
-                    hit=c.execute("select v from follow where p=? and trial=? and alias=? and due<=date('now')",(p,t,v)).fetchone()
+                    hit=c.execute("select v from follow where p=? and trial=? and alias=? and due<=CURRENT_TIMESTAMP",(p,t,v)).fetchone()
                     if not hit:return fail()
                     v=hit[0]
                 elif p and not c.execute('select 1 from tasks where p=? and v=?',(p,v)).fetchone():return fail()
@@ -290,14 +357,13 @@ def application(env,respond):
                 account(c,user['person'],username,d['password'],uid)
                 return switch(None)
             if p:
-                if op=='next' and not second and getstate(c,p,t,0)['next_session']:return switch(p,t,1)
                 if op!='read' or (d.get('p'),d.get('trial'))!=(p,t):return fail()
+                require(current['stage'] in ('first','second'),'No hay una sesión abierta. Actualiza la página.')
                 result=rs.follow_save(c,d,TYPES) if second else change(c,d)
             elif op=='enter':
-                target=d['p'];test=d['trial'];again=bool(d.get('second'))
+                target=d['p'];test=d['trial']
                 require(test in (0,1) and c.execute('select 1 from people where active=1 and id=?',(target,)).fetchone(),'Perfil inactivo.')
-                if again:require(getstate(c,target,test,0)['next_session'],'Sesión no disponible.')
-                return switch(target,test,again)
+                return switch(target,test)
             elif op=='administrator':
                 c.execute('BEGIN IMMEDIATE')
                 target=int(d.get('id',0))
@@ -314,16 +380,12 @@ def application(env,respond):
                 require(isinstance(d['items'],list) and 1<=len(d['items'])<=10000,'Lote no válido.')
                 for item in d['items']:rs.admin(c,dict(item,op='run'),LABELS,False)
                 result={'count':len(d['items'])}
-            elif op in ('diagnosis','run','plan','meta','batch'):result=rs.admin(c,d,LABELS,False)
+            elif op in ('diagnosis','run','meta','batch'):result=rs.admin(c,d,LABELS,False)
             elif op in ('metrics','archive'):
                 c.execute('begin')
                 result=rs.metrics(c,d['trial'],TYPES,int(d['B']),d['subset'],d['strong'])
                 if op=='archive':return send(rs.archive(result,d),'application/zip')
                 result.pop('exports')
-            elif op=='release':
-                target=int(d['p'])
-                require(not c.execute('select 1 from follow where p=? and trial=0',(target,)).fetchone() and not c.execute('select 1 from tasks where p=? and v not in (select v from readings where p=? and trial=0)',(target,target)).fetchone(),'Sesión no finalizada.')
-                c.execute('insert or ignore into release_results values(?)',(target,));result={}
             elif op=='read':return fail()
             else:result=change(c,d)
             c.commit();return send(result)
@@ -338,7 +400,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.8.3',ORIGIN,flush=True)
+        print('Humanos vs IA 0.9.2',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

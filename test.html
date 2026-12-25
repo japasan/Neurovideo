@@ -3,12 +3,34 @@
 *{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#18354c;font:16px/1.48 system-ui,sans-serif}main,header>div{max-width:1180px;margin:auto;padding:20px}header{background:#12344a;color:white;border-bottom:5px solid #21b7a3}small,.hint{font-size:14px;color:#496374}header small{color:#8fe5d6;letter-spacing:1.6px;font-weight:700}h1{font-size:clamp(23px,3vw,32px);margin:3px 0}h2{font-size:19px;margin:0 0 12px;color:#0c6764}p{margin:7px 0 12px}.layout{display:grid;grid-template-columns:37% 1fr;gap:18px;align-items:start}article,section{background:white;border:1px solid #d5e0e6;border-radius:14px;padding:20px;margin-bottom:15px}aside{position:sticky;top:10px;max-height:97vh;overflow:auto}video{display:block;width:100%;max-height:40vh;background:#112c3b;border-radius:8px;margin:12px 0}label{display:block;font-weight:600;font-size:14px;margin:9px 0;min-width:0}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #aebfca;border-radius:7px;background:white;color:#193850;max-width:100%}select,input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:5px;font-weight:400}input[type=checkbox]{accent-color:#087870;width:17px;height:17px;vertical-align:middle}button,summary{cursor:pointer;font-weight:650}button:hover{background:#def6f0}button:disabled{opacity:.5;cursor:default}.primary{background:#006c62;color:white;border-color:#006c62}.primary:hover{background:#004b45}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;flex-wrap:wrap;gap:8px}summary{color:#076c63}details{margin:10px 0}.note{background:#e8f7f4;padding:12px;border-radius:8px;font-size:14px}.phase{padding:10px 12px;background:#f2f6f9;border-radius:9px;margin:8px 0}.phase button{padding:5px 9px;font-size:13px}#msg{color:#9e370f;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}dialog{border:none;border-radius:16px;max-width:min(94vw,700px);color:inherit}dialog::backdrop{background:#122c42aa}a{color:#05625d}:focus-visible{outline:3px solid #edaa38} [hidden]{display:none!important}
 @media(max-width:850px){.layout{display:block}aside{position:static;max-height:none}main,header>div{padding:12px}section,article{padding:14px}}@media(max-width:490px){.row{display:block}}@media print{body{background:white}body>*:not(dialog){display:none}dialog[open]{position:static;max-width:none;max-height:none;overflow:visible}button{display:none}dialog::backdrop{background:white}}
 input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:#026e66;flex-shrink:0}.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.unavailable{padding:10px;background:#f1f5f9;border-radius:8px;cursor:pointer}.choices label{display:flex;align-items:center;margin:0;padding:7px;border-radius:8px;border:1px solid #dae4ed;cursor:pointer;font-size:13px}.choices label:has(:checked){background:#e2f5ee;border-color:#028476}.scale{display:flex;gap:5px;margin:12px 0;flex-wrap:wrap}.scale button{flex:1;min-width:36px;padding:8px 0;background:var(--bg);color:#152f45;border:2px solid transparent;font-size:18px}.scale button[aria-pressed=true]{border-color:#12334a;box-shadow:0 0 0 2px white,0 0 0 4px #12334a}.scale button:disabled{opacity:.35}h3{font-size:15px;margin-bottom:6px}#no label{padding:9px 0}#no input{width:auto}.scale button:focus-visible{outline:3px solid #145eaf}@media(max-width:610px){.choices{grid-template-columns:1fr}#natureScale{display:grid;grid-template-columns:repeat(5,1fr)}}
+#ep{container-type:inline-size}
+#types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.family{--tone:#08685f;--wash:#e5f5f0;display:flex;flex-direction:column;gap:5px;border:1px solid #d5e0e6;border-radius:12px;padding:6px;min-width:0}
+.family.f2{--tone:#825113;--wash:#fff2d9}
+.family.f3{--tone:#26549a;--wash:#eaf1ff;grid-column:1/-1}
+.family.f4{--tone:#535b70;--wash:#eef0f5;grid-column:1/-1}
+#types label{display:flex;align-items:center;gap:9px;padding:8px;cursor:pointer;margin:0;min-height:44px;font-size:14px;font-weight:500;line-height:1.28;border:1px solid #e1e8ed;border-radius:8px;overflow-wrap:anywhere}
+#types .major{background:var(--wash);color:var(--tone);font-weight:750;border-color:transparent;font-size:15px}
+#types .sub{font-weight:700;color:var(--tone);background:#f5f8fe}
+#types b{color:var(--tone);background:var(--wash);padding:4px 6px;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums;flex:none;text-align:center;min-width:36px}
+#types .major b{background:var(--tone);color:white}
+#types input[type=radio]{width:17px;height:17px;margin:0 0 0 auto;accent-color:var(--tone);flex:none}
+#types label:hover{border-color:var(--tone)}
+#types label:focus-within{outline:2px solid var(--tone);outline-offset:1px}
+#types label:has(:checked){background:var(--tone);border-color:var(--tone);color:white}
+#types label:has(:checked) b{background:white;color:var(--tone)}
+#types label:has(:checked) input{accent-color:white}
+#types .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#types h4{margin:8px 8px 2px;color:var(--tone);font-size:14px}
+#selection{margin:12px 0 18px;font-size:14px;font-weight:650}
+@container(max-width:530px){#types,#types .pair{grid-template-columns:1fr}}
+@media(max-width:550px){#types,#types .pair{grid-template-columns:1fr}}
 </style>
 <style>header{display:none}body{background:#f2f6f9}main{padding:0}section,article{border-radius:12px}aside{top:0}#caso,#lector{background:#edf5f9}</style><main><div class="layout"><aside><article><h2>Vídeo del episodio</h2><p class="hint">Reproducciones ilimitadas · Audio si está disponible.</p>
 <video id=video controls playsinline preload="metadata"></video>
 <div class=actions><button type=button id=restart disabled>Reproducir desde el inicio</button></div>
 <p id=status class=hint role=status>Cargando vídeo…</p>
-<p class=note>Puedes enviar tu clasificación en cualquier momento.</p>
+<p class=note>Puedes enviar tu clasificación en cualquier momento. No es obligatorio ver el vídeo completo si no lo necesitas.</p>
 </article></aside>
 <form id=f autocomplete=off><section><h2>01 &nbsp; Identificación codificada</h2><div class=row><label>Código del caso<input required id=caso pattern="[A-Za-z0-9_]{1,24}" maxlength=24 placeholder="Ej. V_012"></label><label>Código del lector<input required id=lector pattern="[A-Za-z0-9_]{1,24}" maxlength=24 placeholder="Ej. L_04"></label></div><small>Solo letras sin acentos, dígitos y guion bajo. No utilices iniciales reales ni números de historia.</small>
 <label><input id=reconoce type=checkbox> Reconozco al paciente o conozco el diagnóstico</label><p hidden id=excluded class=note>Se registrará el par como excluido, sin respuestas clínicas.</p></section>
@@ -16,7 +38,9 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 <b>¿En qué medida consideras que el episodio observado es de naturaleza epiléptica?</b>
 <div class=scale id=natureScale role=group aria-label="Naturaleza epiléptica"></div><small>1 = Certeza de episodio no epiléptico · 10 = Certeza de crisis epiléptica.</small>
 <p role=status class=note id=natureText></p><div id=no><label><input id=nv type=checkbox> No valorable por información visual insuficiente.</label></div></section>
-<section id=ep hidden><h2>03 &nbsp; Clasificación ILAE 2025</h2><p>Elige una sola opción. Usa la categoría general si no puedes precisar el tipo.</p><div id=types class=choices role=radiogroup aria-label="Clasificación ILAE 2025"></div>
+<section id=ep hidden><h2>03 &nbsp; Clasificación ILAE 2025</h2><p class=hint>Selecciona el código más preciso que puedas justificar. Si solo puedes identificar la clase, pulsa su encabezado.</p>
+<div id=types role=radiogroup aria-label="Tipo de crisis ILAE 2025"></div>
+<p class=note id=selection role=status></p>
 <h3>Confianza en el tipo de crisis seleccionado (0–5)</h3><div id=typeScale class=scale role=group aria-label="Confianza en el tipo"></div><label class="unavailable"><input type=checkbox id=nvType> No valorable por información visual insuficiente.</label><p role=status class=note id=typeText></p></section></div>
 <section><div class=actions><button class=primary>Enviar clasificación</button></div><p role=alert id=msg></p></section></form></div></main>
 <dialog id=review><h2>Confirmar clasificación</h2><p>Al confirmar, el caso quedará cerrado.</p><pre id=output></pre><div class=actions><button id=back>Volver</button><button class=primary id=save>Confirmar y guardar</button><p id=err role=alert></p><button onclick="window.print()">Imprimir</button></div></dialog>
@@ -52,11 +76,42 @@ function scale(el,items,colors,start){
 }
 scale('natureScale',nature,[0,0,0,1,1,1,2,2,3,3],1)
 scale('typeScale',confidence,[3,2,1,1,0,0],0)
-for(const k of ordered){
- const lab=document.createElement('label'),b=document.createElement('input')
- b.type='radio';b.name='tipo';b.value=k;b.required=true
- lab.append(b,k+' · '+types[k]);$('types').append(lab)
+const radios=[]
+function option(k,kind=''){
+ const label=document.createElement('label'),code=document.createElement('b'),text=document.createElement('span'),radio=document.createElement('input')
+ label.className=kind
+ code.textContent=k
+ text.textContent=types[k]
+ radio.type='radio';radio.name='tipo';radio.value=k;radio.required=true
+ label.append(code,text,radio);radios.push(radio)
+ return label
 }
+function pair(keys){
+ const box=document.createElement('div')
+ box.className='pair'
+ for(const k of keys)box.append(option(k))
+ return box
+}
+for(const key of ['1','2','3','4']){
+ const group=document.createElement('div')
+ group.className='family f'+key
+ group.append(option(key,'major'))
+ if(key==='3'){
+  for(const k of ['3.1','3.2','3.3']){
+   if(k==='3.3'){
+    const title=document.createElement('h4')
+    title.textContent='Otras crisis generalizadas'
+    group.append(title)
+   }else group.append(option(k,'sub'))
+   group.append(pair(ordered.filter(code=>code.startsWith(k+'.'))))
+  }
+ }else{
+  for(const k of ordered.filter(code=>code.startsWith(key+'.')))group.append(option(k))
+ }
+ $('types').append(group)
+}
+function chosen(){return radios.find(r=>r.checked)?.value||null}
+function resetConfidence(){certainty=null;$('nvType').checked=false}
 function sync(){
  const r=$('reconoce').checked,nv=$('nv').checked
  if(nv||r)score=null
@@ -64,7 +119,9 @@ function sync(){
  $('restart').disabled=r||!vid.readyState||!!vid.error;vid.controls=!r
  if(r&&!vid.paused)vid.pause()
  $('clinical').hidden=r;$('excluded').hidden=!r;$('ep').hidden=!e
- if(!e){certainty=null;$('nvType').checked=false;for(let x of document.querySelectorAll('[name=tipo]'))x.checked=false}
+ if(!e){resetConfidence();for(const radio of radios)radio.checked=false}
+ const selected=chosen()
+ $('selection').textContent=selected?'Selección · '+selected+' · '+types[selected]:'Selecciona una opción de la lista.'
  const noType=$('nvType').checked
  if(noType)certainty=null
  for(const el of f.querySelectorAll('input,select,.scale button'))el.disabled=!!el.closest('[hidden]')||(nv&&el.parentElement.id==='natureScale')||(noType&&el.parentElement.id==='typeScale')
@@ -74,7 +131,7 @@ function sync(){
  $('typeText').textContent=noType?'Confianza no valorable por información visual insuficiente. Se conserva el código elegido.':certainty===null?'Selecciona una puntuación o marca No valorable.':certainty+' · '+confidence[certainty].join(' — ')
  $('msg').textContent=''
 }
-f.onchange=e=>{if(e.target.name==='tipo'&&certainty!==null)certainty=null;sync()};sync()
+f.onchange=e=>{if(e.target.name==='tipo')resetConfidence();sync()};sync()
 const info=window.parent.currentCase
 if(Object.keys(info.hints||{}).length){
  const box=document.createElement('section')
@@ -106,11 +163,12 @@ $('restart').onclick=async()=>{
 vid.src='/video/'+info.id
 f.onsubmit=ev=>{
  ev.preventDefault()
- const r=$('reconoce').checked,nv=!r&&$('nv').checked,code=score>=6?f.elements.tipo.value||null:null
+ const r=$('reconoce').checked,nv=!r&&$('nv').checked,code=score>=6?chosen():null
  if(!r&&!nv&&score===null)return $('msg').textContent='Selecciona de 1 a 10 o marca No valorable.'
+ if(score>=6&&!code)return $('msg').textContent='Selecciona un código ILAE.'
  if(score>=6&&(!code||(certainty===null&&!$('nvType').checked)))return $('msg').textContent='Selecciona un tipo y su confianza (0–5) o marca No valorable para la confianza.'
  vid.pause()
- record={version:'0.7.1',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':score>=6?'E':'NE',no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
+ record={version:'0.9.2',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':score>=6?'E':'NE',no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
  $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:''].join('\n')
  $('review').showModal()}
 $('back').onclick=()=>$('review').close()

@@ -75,46 +75,6 @@ def admin(c,d,labels,demo):
                 raise ValueError(f'Fila {lines.line_num}. {err}. Se ha cancelado el lote completo.')
         check(count,'No se encontraron respuestas. Usa la plantilla CSV separada por punto y coma.')
         return {'count':count}
-    if op=='plan':
-        t=int(d['trial']);pct=int(d['percent']);days=int(d['days'])
-        check(t in (0,1) and (t or not demo) and 0<=pct<=100 and 0<=days<=365,'Parámetros de sesión inválidos.')
-        check(t or not c.execute('select 1 from release_results where p=?',(p,)).fetchone(),'La sesión está cerrada.')
-        check(t or days>=1,'En estudio utiliza al menos un día entre sesiones.')
-        check(c.execute('select 1 from people where id=? and active=1',(p,)).fetchone(),'Perfil inactivo.')
-        check(not c.execute('select 1 from follow where p=? and trial=?',(p,t)).fetchone(),'La segunda sesión ya está programada.')
-        r=rows(c,'select * from readings where p=? and trial=?',(p,t))
-        check(len(r)==c.execute('select count(*) from tasks where p=?',(p,)).fetchone()[0],'Completa primero todos los casos del banco.')
-        ids=[i['v'] for i in r if code(json.loads(i['answer']))]
-        check(ids,'Sin lecturas válidas.')
-        rng=random.SystemRandom();rng.shuffle(ids)
-        n=max(1,int(len(ids)*pct/100+.5)) if pct else 0
-        md={v:json.loads(x) for v,x in c.execute('select * from meta')}
-        # Agrupar todos los clips del mismo paciente para no contaminar los brazos.
-        selected={md.get(i,{}).get('paciente') or i for i in ids[:n]}
-        again=[i for i in ids if (md.get(i,{}).get('paciente') or i) in selected]
-        schedule=[(i,'Repetición',{}) for i in again]
-        if d['assist']:
-            # Asignar pacientes completos al mismo brazo dentro de cada lector.
-            groups=collections.defaultdict(list)
-            for i in ids:
-                if i in again:continue
-                hints=dict(c.execute('select model,code from runs where n=1 and v=?',(i,)))
-                check(len(hints)==3,'Completa las primeras respuestas de las tres IA en todos los vídeos antes de sortear la fase asistida.')
-                groups[md.get(i,{}).get('paciente') or i].append((i,hints))
-            check(len(groups)>=2,'Se necesitan dos pacientes distintos tras reservar las repeticiones. Reduce el porcentaje o añade casos.')
-            arms=['Con IA','Control'];rng.shuffle(arms)
-            blocks=list(groups.values());rng.shuffle(blocks)
-            for j,block in enumerate(blocks):
-                arm=arms[j%2]
-                for i,h in block:schedule.append((i,arm,h if arm=='Con IA' else {}))
-        check(schedule,'Elige un porcentaje de repetición o activa la fase asistida.')
-        due=(dt.datetime.utcnow().date()+dt.timedelta(days=days)).isoformat()
-        rng.shuffle(schedule)
-        for j,(i,arm,h) in enumerate(schedule):
-            alias=secrets.randbelow(900000000)+100000000
-            while c.execute('select 1 from follow where alias=?',(alias,)).fetchone():alias=secrets.randbelow(900000000)+100000000
-            c.execute('insert into follow(p,v,trial,alias,ord,arm,due,hints) values(?,?,?,?,?,?,?,?)',(p,i,t,alias,j,arm,due,dump(h)))
-        return {'due':due,'count':len(schedule)}
     check(c.execute('select 1 from clips where id=?',(v,)).fetchone(),'Vídeo desconocido.')
     if op=='meta':
         a=d['info']
@@ -156,11 +116,11 @@ def follow_state(c,p,t):
     tasks=[];reads=[]
     for r in rows(c,'select * from follow where p=? and trial=? order by ord',(p,t)):
         key=r['alias']
-        tasks.append(dict(p=p,v=key,hints=json.loads(r['hints'])))
+        tasks.append(dict(p=p,v=key))
         if r['answer']:reads.append(dict(p=p,v=key,trial=t,answer=json.loads(r['answer'])))
     return tasks,reads
 def follow_save(c,d,types):
-    c.execute('begin immediate')
+    if not c.in_transaction:c.execute('begin immediate')
     a=d['answer'];p=d['p'];v=d['v'];t=d['trial']
     check(a['caso']==f'V{v:04}' and a['lector']==f'I{p:04}' and a['estado'] in ('LECTURA','EXCLUIDO_RECONOCIDO'),'Código de sesión incorrecto.')
     if a['estado']=='LECTURA':
@@ -171,7 +131,7 @@ def follow_save(c,d,types):
             check(z in types and a['clase']=={'1':'F','2':'U','3':'G','4':'NC'}[z[0]],'Código ILAE incorrecto.')
             a['etiqueta']=types[z]
         else:check(not z,'Tipo inesperado.')
-    check(c.execute("update follow set answer=?,stamp=CURRENT_TIMESTAMP where alias=? and p=? and trial=? and answer is null and due<=date('now')",(dump(a),v,p,t)).rowcount,'Caso cerrado o sesión no disponible.')
+    check(c.execute("update follow set answer=?,stamp=CURRENT_TIMESTAMP where alias=? and p=? and trial=? and answer is null and due<=CURRENT_TIMESTAMP",(dump(a),v,p,t)).rowcount,'Caso cerrado o sesión no disponible.')
     return {}
 
 def istype(z):return bool(z and z[0] in '1234')
@@ -390,7 +350,8 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
     table('Sensibilidad por tipo de referencia','Grupo|Código|Tipo|N|Aciertos|Sensibilidad|F1',sens)
     table('Aciertos por nivel de confianza (0–5)','Grupo|Nivel|N|Aciertos',curves)
     phase=[]
-    for arm in ['Control','Con IA']:
+    for arm in ['Repetición','Control','Con IA']:
+        if arm!='Repetición' and not arms[arm]:continue
         cases=arms[arm];a=[(u==refs[v],z==refs[v]) for h,v,u,z,k in cases if v in refs]
         phase.append([arm,len(cases),sum(u!=z for h,v,u,z,k in cases),len(a),a.count((False,True)),a.count((True,False)),pct(avg([x for x,y in a])),pct(avg([y for x,y in a]))])
     table('Segunda valoración · casos emparejados','Brazo|N|Cambios|Con referencia|Corregidos|Introducidos|Antes|Después',phase)
