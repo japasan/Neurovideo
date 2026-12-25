@@ -11,7 +11,7 @@ def dump(x): return json.dumps(x,ensure_ascii=False)
 def init(c):
     c.executescript("""
     CREATE TABLE IF NOT EXISTS meta(v INTEGER PRIMARY KEY REFERENCES clips,info TEXT);
-    CREATE TABLE IF NOT EXISTS experience(p INTEGER PRIMARY KEY REFERENCES people,years INTEGER,epilepsy INTEGER);
+    CREATE TABLE IF NOT EXISTS diagnoses(v INTEGER PRIMARY KEY REFERENCES clips,code TEXT NOT NULL,source TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs(v INTEGER REFERENCES clips,model TEXT,n INTEGER,code TEXT,version TEXT,confidence INTEGER,day TEXT,input TEXT,prompt TEXT,settings TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(v,model,n));
     CREATE TABLE IF NOT EXISTS votes(v INTEGER REFERENCES clips,slot INTEGER,expert TEXT,code TEXT,evidence TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(v,slot),unique(v,expert));
     CREATE TABLE IF NOT EXISTS follow(p INTEGER,v INTEGER,trial INTEGER,alias INTEGER UNIQUE,ord INTEGER,arm TEXT,due TEXT,hints TEXT,stamp TEXT,answer TEXT, PRIMARY KEY(p,v,trial),FOREIGN KEY(p,v) REFERENCES tasks);
@@ -23,9 +23,19 @@ def init(c):
     for model,(k,z) in zip(MODELS,FIELDS):
         c.execute(f"""insert or ignore into runs(v,model,n,code,version,settings)
           select id,?,1,{k},{z},'Registro anterior a 0.6' from clips where {k}<>''""",(model,))
+SOURCES={
+    'expertos':'Revisión por expertos participantes en el estudio',
+    'ilae':'Diagnóstico proporcionado por la ILAE',
+    'fuente':'Diagnóstico proporcionado por la fuente del vídeo'
+}
+def validate_reference(code,source,labels):
+    check(code in labels and code!='IND','Selecciona un código ILAE o episodio no epiléptico.')
+    check(source in SOURCES,'Selecciona la procedencia del diagnóstico.')
+def save_reference(c,v,code,source):
+    c.execute('insert or replace into diagnoses(v,code,source) values(?,?,?)',(v,code,source))
 def metadata(c):
     return dict(meta={r[0]:json.loads(r[1]) for r in c.execute('select * from meta')},
-       experience={r['p']:dict(r) for r in c.execute('select * from experience')},
+       diagnoses={r['v']:dict(r) for r in c.execute('select * from diagnoses')},sources=SOURCES,
        runs=rows(c,'select * from runs order by v,model,n'),votes=rows(c,'select * from votes order by v,slot'),
        follow=rows(c,'select p,v,trial,arm,due,stamp from follow order by ord'))
 def reference(votes):
@@ -114,13 +124,9 @@ def admin(c,d,labels,demo):
         for k,m in [('meses',215),('duracion',86400)]:
             if a.get(k):check(0<=float(a[k])<=m,'Edad o duración fuera de intervalo.')
         c.execute('insert or replace into meta values(?,?)',(v,dump(a)))
-    elif op=='vote':
-        votes=rows(c,'select * from votes where v=? order by slot',(v,))
-        slot=len(votes)+1;expert=d['expert'].upper().strip()
-        check(slot==int(d['slot']) and slot<=3 and not reference(votes),'La adjudicación ya está cerrada o ha cambiado.')
-        check(re.fullmatch('[A-Z0-9_-]{1,30}',expert) and all(r['expert']!=expert for r in votes),'Usa códigos de expertos distintos sin espacios.')
-        check(d['code'] in labels and d['evidence'] in ['Vídeo-EEG e historia','Vídeo-EEG','Historia y vídeo','Solo vídeo'],'Revisa la referencia.')
-        c.execute('insert into votes(v,slot,expert,code,evidence) values(?,?,?,?,?)',(v,slot,expert,d['code'],d['evidence']))
+    elif op=='diagnosis':
+        validate_reference(d['code'],d['source'],labels)
+        save_reference(c,v,d['code'],d['source'])
     elif op=='run':
         m=d['model'];n=int(d['n']);z=d.get('code','')
         check(m in MODELS and 1<=n<=5 and c.execute('select id from clips where id=?',(v,)).fetchone(),'Modelo, vídeo o repetición incorrectos.')
@@ -228,6 +234,10 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         tables.append(dict(name=name,head=head.split('|'),body=body))
     for r in info['votes']:votes[r['v']].append(r)
     refs={v:reference(a) for v,a in votes.items() if v in vids and (not strong or all('EEG' in j['evidence'] for j in a))}
+    for v,r in info['diagnoses'].items():
+        refs.pop(v,None)
+        if v in vids and (not strong or md.get(v,{}).get('origen')=='Vídeo-EEG'):
+            refs[v]=r['code']
     refs={v:z for v,z in refs.items() if istype(z)}
     hum=[]
     for r in select:
@@ -395,8 +405,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         bytype.append(row)
     table('Acuerdo exacto por tipo adjudicado','Código|Tipo|Vídeos|Pares CC|CC|Pares IA|IA|Pares mixtos|Mixtos',bytype)
     exports={'lecturas':hum,'asignaciones':[dict(video=v,lector=H[p]) for p,v in c.execute('select p,v from tasks') if v in vids],'segunda_sesion':fl,'comparaciones':raw,'consensos':bycase,
-        'videos':[dict(video=v,**md.get(v,{})) for v in vids],
-        'experiencia':[dict(lector=H[p],perfil=people[p],anos=r['years'],anos_epilepsia=r['epilepsy']) for p,r in info['experience'].items()],
+        'videos':[dict(video=v,**md.get(v,{}),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
     return dict(tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)

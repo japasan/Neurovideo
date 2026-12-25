@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.8.1."""
+"""Humanos vs IA · Servicio WSGI, versión 0.8.3."""
 import research as rs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
 from pathlib import Path
@@ -60,7 +60,7 @@ def account(c,person,username,password,uid=0):
     require(re.fullmatch(r'[a-z0-9][a-z0-9_.-]{2,47}',username),'Usa entre 3 y 48 caracteres de usuario, con letras sin tilde, números, punto, guion o guion bajo.')
     require(not c.execute('select 1 from accounts where username=? and id!=?',(username,uid)).fetchone(),'Nombre de usuario ya registrado.')
     if password or not uid:
-        require(isinstance(password,str) and 12<=len(password)<=128 and password.strip() and username!=password.lower(),'La contraseña debe tener entre 12 y 128 caracteres.')
+        require(isinstance(password,str) and 6<=len(password)<=128 and password.strip() and username!=password.lower(),'La contraseña debe tener entre 6 y 128 caracteres.')
         salt=secrets.token_bytes(16);hashed=derive(password,salt)
     if not uid:
         return c.execute('insert into accounts(username,salt,verifier,person) values(?,?,?,?)',(username,salt,hashed,person)).lastrowid
@@ -96,10 +96,6 @@ def change(c,d):
         else:p=c.execute('insert into people(name,surname,center,role,quota) values(?,?,?,?,?)',a+[n]).lastrowid
         acc=c.execute('select id from accounts where person=?',(p,)).fetchone()
         account(c,p,d['username'],d.get('password',''),acc[0] if acc else 0)
-        years=int(d['years']) if d.get('years') not in ('',None) else None
-        epilepsy=int(d['epilepsy']) if d.get('epilepsy') not in ('',None) else None
-        require(all(x is None or 0<=x<=80 for x in [years,epilepsy]) and (None in [years,epilepsy] or epilepsy<=years),'Revisa los años de experiencia.')
-        c.execute('insert or replace into experience values(?,?,?)',(p,years,epilepsy))
         assign(c,p)
     elif op=='active':
         c.execute('update people set active=1-active where id=?',(p,))
@@ -138,7 +134,8 @@ def change(c,d):
         c.execute('insert into readings(p,v,trial,answer) values(?,?,?,?)',(p,v,trial,json.dumps(a,ensure_ascii=False)))
     else:raise ValueError('Acción desconocida.')
     return {'p':p}
-def upload(stream,size,ext,filename):
+def upload(stream,size,ext,filename,code,source):
+    rs.validate_reference(code,source,LABELS)
     require(ext in ('mp4','webm','mov','m4v') and 0<size<=2*1024**3,'Usa MP4, MOV, M4V o WebM de hasta 2 GB.')
     tmp=DATA/(secrets.token_hex(12)+'.tmp');h=hashlib.sha256()
     try:
@@ -152,6 +149,7 @@ def upload(stream,size,ext,filename):
             previous=c.execute('select id from clips where digest=?',(h.hexdigest(),)).fetchone()
             if previous:raise ValueError(f'Vídeo duplicado. Ya existe como V{previous[0]:04}. No se ha añadido.')
             v=c.execute('insert into clips(digest,ext,filename) values(?,?,?)',(h.hexdigest(),ext,filename[:512])).lastrowid
+            rs.save_reference(c,v,code,source)
             for row in rows(c,'select id from people where active=1'):assign(c,row['id'])
             tmp.replace(DATA/'videos'/f'{v}.{ext}')
             return {'v':v}
@@ -168,7 +166,7 @@ ADMIN_USER=os.getenv('ADMIN_USER','admin').strip().lower()
 ADMIN_KEY=os.getenv('ADMIN_PASSWORD') or ('' if ONLINE else secrets.token_urlsafe(18))
 ORIGIN=(os.getenv('PUBLIC_ORIGIN') or os.getenv('RENDER_EXTERNAL_URL','')).rstrip('/')
 if ONLINE:
-    require(ADMIN_KEY.strip()==ADMIN_KEY and 12<=len(ADMIN_KEY)<=128 and re.fullmatch(r'https://[a-zA-Z0-9.-]+(:\d+)?',ORIGIN) and os.getenv('NEUROVIDEO_DATA'),'Configura PUBLIC_ORIGIN HTTPS, ADMIN_PASSWORD (12–128 caracteres) y NEUROVIDEO_DATA.')
+    require(ADMIN_KEY.strip()==ADMIN_KEY and 6<=len(ADMIN_KEY)<=128 and re.fullmatch(r'https://[a-zA-Z0-9.-]+(:\d+)?',ORIGIN) and os.getenv('NEUROVIDEO_DATA'),'Configura PUBLIC_ORIGIN HTTPS, ADMIN_PASSWORD (6–128 caracteres) y NEUROVIDEO_DATA.')
 COOKIE='__Host-hvia' if ONLINE else 'hvia_local'
 failed=deque(maxlen=200)
 def digest(x):return hashlib.sha256(x.encode()).hexdigest()
@@ -212,7 +210,14 @@ def application(env,respond):
         return [b]
     def fail(n=403,msg='Acceso no disponible.'):return send({'error':msg},status=n)
     if path=='/health' and method=='GET':return send({'ok':True})
-    if env.get('HTTP_HOST')!=urlparse(ORIGIN).netloc or env.get('HTTP_SEC_FETCH_SITE','none') not in ('same-origin','none'):return fail()
+    if env.get('HTTP_HOST','').lower()!=urlparse(ORIGIN).netloc.lower():
+        return fail(403,'Dominio incorrecto. Revisa PUBLIC_ORIGIN en el servidor.')
+    # Admitir enlaces externos solo a la portada pública en ventana principal.
+    public_navigation=(method=='GET' and path=='/' and
+                       env.get('HTTP_SEC_FETCH_MODE')=='navigate' and
+                       env.get('HTTP_SEC_FETCH_DEST')=='document')
+    if not public_navigation and env.get('HTTP_SEC_FETCH_SITE','none') not in ('same-origin','none'):
+        return fail()
     if method=='POST' and (env.get('HTTP_ORIGIN')!=ORIGIN or env.get('HTTP_X_LOCAL')!=TOKEN):return fail()
     if method not in ('GET','POST'):return fail(405)
     try:
@@ -273,7 +278,7 @@ def application(env,respond):
                 length=end-start+1
                 respond(status,headers+[('Content-Type',{'mov':'video/quicktime','webm':'video/webm'}.get(row[0],'video/mp4')),('Content-Length',str(length)),('Accept-Ranges','bytes')])
                 return sendfile(file,start,length)
-            if not p and path.startswith('/upload/'):return send(upload(env['wsgi.input'],n,path.split('/')[-1],unquote(env.get('HTTP_X_VIDEO_NAME',''))))
+            if not p and path.startswith('/upload/'):return send(upload(env['wsgi.input'],n,path.split('/')[-1],unquote(env.get('HTTP_X_VIDEO_NAME','')),env.get('HTTP_X_CODE'),env.get('HTTP_X_SOURCE')))
             require(path=='/api' and 0<n<25000000,'Solicitud no válida.')
             d=json.loads(env['wsgi.input'].read(n));op=d['op']
             if op=='logout':return switch(None)
@@ -309,7 +314,7 @@ def application(env,respond):
                 require(isinstance(d['items'],list) and 1<=len(d['items'])<=10000,'Lote no válido.')
                 for item in d['items']:rs.admin(c,dict(item,op='run'),LABELS,False)
                 result={'count':len(d['items'])}
-            elif op in ('vote','run','plan','meta','batch'):result=rs.admin(c,d,LABELS,False)
+            elif op in ('diagnosis','run','plan','meta','batch'):result=rs.admin(c,d,LABELS,False)
             elif op in ('metrics','archive'):
                 c.execute('begin')
                 result=rs.metrics(c,d['trial'],TYPES,int(d['B']),d['subset'],d['strong'])
@@ -333,7 +338,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.8.1',ORIGIN,flush=True)
+        print('Humanos vs IA 0.8.3',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

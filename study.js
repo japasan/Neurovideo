@@ -11,10 +11,6 @@ function inputField(k,t,x='',attrs=''){
 function selectField(k,t,options,x,required=false){
  return '<label>'+t+'<select name="'+k+'" '+(required?'required':'')+'>'+opt('','Selecciona',x)+options.map(a=>Array.isArray(a)?opt(a[0],a[1],x):opt(a,a,x)).join('')+'</select></label>'
 }
-function experienceFields(p){
- const x=data.experience[p?.id]||{}
- return '<div class=grid>'+inputField('years','Años de práctica clínica',x.years,'type=number min=0 max=80')+inputField('epilepsy','Años de experiencia en epilepsia',x.epilepsy,'type=number min=0 max=80')+'</div>'
-}
 function codes(){return Object.keys(data.labels).sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).map(k=>[k,k+' · '+data.labels[k]])}
 function submits(t){return '<div class=actions><button type=submit class=primary>'+t+'</button>'+cancel+'</div></form>'}
 function fields(e){e.preventDefault();return Object.fromEntries(new FormData(e.target))}
@@ -45,15 +41,24 @@ function models(v,m=0,n=1){
   applyChange({...a,op:'run',model,v,n,seguridad_epilepsia:a.seguridad_epilepsia?+a.seguridad_epilepsia:null,seguridad_codigo:a.seguridad_codigo&&a.seguridad_codigo!=='NV'?+a.seguridad_codigo:null,confianza_tipo_no_valorable:a.seguridad_codigo==='NV',original:r})
  }
 }
-function expert(v){
- const slot=data.votes.filter(x=>x.v===v).length+1
- modal('<h2>'+id(v)+' · '+(slot===3?'Adjudicación final':'Dictamen independiente '+slot)+'</h2><p>Transcribe un dictamen externo ya emitido por un experto ajeno al panel. Usa un código diferente por experto. El registro queda cerrado al guardar.</p><form id=expertForm><div class=grid>'+inputField('expert','Código del experto','','required maxlength=30')+selectField('evidence','Documentación revisada',['Vídeo-EEG e historia','Vídeo-EEG','Historia y vídeo','Solo vídeo'],'',true)+'</div>'+selectField('code',slot===3?'Decisión de desempate':'Clasificación del experto',codes(),'',true)+submits('Cerrar dictamen'))
- $('expertForm').onsubmit=e=>{const a=fields(e);if(confirm('¿Confirmar el dictamen definitivo de este experto?'))applyChange({...a,op:'vote',v,slot})}
+function referenceFields(code='',source=''){
+ const options=codes().filter(([k])=>k!=='IND')
+ return '<div style="display:grid;gap:12px;min-width:0;margin:16px 0">'+
+ selectField('code','Código ILAE 2025',options,code,true)+
+ selectField('source','Procedencia del diagnóstico',Object.entries(data.sources),source,true)+'</div>'
+}
+function oldCode(v){
+ const a=data.votes.filter(x=>x.v===v)
+ return a.length>=2&&(a[0].code===a[1].code||a.length===3)?a.at(-1).code:''
+}
+function diagnosis(v){
+ const r=data.diagnoses[v]||{}
+ modal('<h2>'+id(v)+' · Diagnóstico de referencia</h2><p>Solo visible para administradores.</p><form id="diagnosis">'+referenceFields(r.code||oldCode(v),r.source)+submits('Guardar referencia'))
+ $('diagnosis').onsubmit=e=>applyChange({op:'diagnosis',v,...fields(e)})
 }
 function refCell(v){
- let a=data.votes.filter(x=>x.v===v)
- if(a.length>=2&&(a[0].code===a[1].code||a.length===3))return label(a.at(-1).code)
- return button(['Primer dictamen','Segundo dictamen','Desempate'][a.length],'expert('+v+')')
+ const r=data.diagnoses[v]
+ return '<div style="white-space:normal;min-width:190px;margin:6px 0"><b>'+label(r?.code||oldCode(v))+'</b><br><small>'+esc(r?data.sources[r.source]:'Procedencia pendiente')+'</small><br>'+button(r?'Editar referencia':'Completar referencia','diagnosis('+v+')')+'</div>'
 }
 function plan(p){
  const t=selectedMode()
@@ -80,16 +85,16 @@ function researchPage(){
  table('Investigador|Iniciales cerradas|Repetición|Con IA|Control|Segunda sesión|Acción',active().map(p=>{
  const a=data.follow.filter(r=>r.p===p.id&&r.trial===t),total=myTasks(p.id).length,n=data.reads.filter(r=>r.p===p.id&&r.trial===t).length
  return '<tr><td>'+personName(p)+'</td><td>'+n+' / '+total+'</td>'+['Repetición','Con IA','Control'].map(arm=>'<td>'+a.filter(r=>r.arm===arm).length+'</td>').join('')+'<td>'+(a.length?a.filter(r=>r.stamp).length+' / '+a.length+' · '+a[0].due:'Sin programar')+'</td><td>'+(a.length?button('Abrir sesión','secondSession('+p.id+')','primary'):!t&&data.released.includes(p.id)?'Sesión cerrada':total&&n===total?button('Programar','plan('+p.id+')')+(t?'':button('Cerrar sin repetir','releaseResults('+p.id+')')):'Pendiente')+'</td></tr>'}).join(''),'Crea un perfil en Administración.')+'</article>'+
- '<article><div class=line><h2>Banco de vídeos</h2><div class=actions>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+'</div></div><p>Cada sesión cuenta investigadores distintos con valoración enviada. Se excluyen los casos reconocidos y los pendientes. Los recuentos corresponden al modo seleccionado. Registra por separado los dictámenes de dos expertos. Si difieren, un tercero adjudica el código definitivo.</p>'+
- table('Vídeo|1.ª sesión|2.ª sesión|Paciente|Edad|Ficha|ChatGPT|Gemini|Claude|Referencia',data.clips.map(c=>{
+ '<article><div class=line><h2>Banco de vídeos</h2><div class=actions>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+'</div></div><p>Cada sesión cuenta investigadores distintos con valoración enviada. Se excluyen los casos reconocidos y los pendientes. Los recuentos corresponden al modo seleccionado. El diagnóstico de referencia y su procedencia solo se muestran en administración e investigación.</p>'+
+ table('Vídeo|1.ª sesión|2.ª sesión|Paciente|Edad|Ficha|Referencia|ChatGPT|Gemini|Claude',data.clips.map(c=>{
  const a=data.meta[c.id]||{}
- return '<tr><td>'+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'<td>'+refCell(c.id)+'</td></tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
+ return '<tr><td>'+button(id(c.id),'preview('+c.id+')')+'</td>'+reviewCounts(c,t) +'<td>'+esc(a.paciente||'—')+'</td><td>'+(a.meses?esc(a.meses)+' meses':'—')+'</td><td>'+button('Editar','metaForm('+c.id+')')+'</td><td>'+refCell(c.id)+'</td>'+systems.map((m,i)=>{const n=data.runs.filter(r=>r.v===c.id&&r.model===m).length;return '<td>'+button(n+' / 5','models('+c.id+','+i+','+Math.min(n+1,5)+')',n===5?'on':'')+'</td>'}).join('')+'</tr>'}).join(''),'Incorpora vídeos desde Administración.')+'</article>'
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
  '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Domiciliario','Vídeo-EEG','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'</select></label>'+
  '<label>IC por paciente<select onchange="reps=+this.value;calculate()">'+[0,500,2000,5000].map(n=>opt(n,n?n+' réplicas':'Sin remuestreo',reps)).join('')+'</select></label>'+
- '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vídeo-EEG en todos los dictámenes</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
+ '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vídeo-EEG en la ficha o en todos los dictámenes antiguos</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
  '<p class=compact>Las κ se promedian entre parejas evaluables. La naturaleza incluye E, NE e IND. Para el tipo se requieren dos códigos ILAE. El guion indica que el resultado no se puede estimar. Los IC son condicionales a los lectores incluidos.</p></article><div id=analysisBody></div>'
 }
 function optionsFor(op){return {op,trial:selectedMode(),B:reps,subset,strong}}
@@ -141,8 +146,8 @@ function credentials(user){
  return '<h3>Acceso personal</h3><div class=grid>'+inputField('username','Usuario',user?.username,'required minlength=3 maxlength=48 autocapitalize=none spellcheck=false')+'<p class=compact>Usa de 3 a 48 letras sin tildes, números, punto, guion o guion bajo.</p>'+passwordFields(!!user)+'</div>'
 }
 function passwordFields(editing){
- const attrs='type=password autocomplete=new-password minlength=12 maxlength=128 '+(editing?'':'required')
- return '<label>'+(editing?'Nueva contraseña (en blanco para conservar)':'Contraseña (mínimo 12 caracteres)')+'<input name=password '+attrs+'></label><label>Confirmar contraseña<input name=confirmation '+attrs+'></label>'
+ const attrs='type=password autocomplete=new-password minlength=6 maxlength=128 '+(editing?'':'required')
+ return '<label>'+(editing?'Nueva contraseña (mínimo 6 caracteres, en blanco para conservar)':'Contraseña (mínimo 6 caracteres)')+'<input name=password '+attrs+'></label><label>Confirmar contraseña<input name=confirmation '+attrs+'></label>'
 }
 function checkedCredentials(f){
  const x=Object.fromEntries(new FormData(f))
@@ -173,7 +178,7 @@ function myPassword(){
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
  return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
- data.clips.map(c=>'<div class="line videoTitle"><div><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+button('Detalles IA','models('+c.id+')')+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
+ data.clips.map(c=>'<div class="line videoTitle"><div><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+button('Detalles IA','models('+c.id+')')+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Para el análisis de reproducibilidad completa también la versión, entrada, instrucciones y ajustes en Detalles IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){

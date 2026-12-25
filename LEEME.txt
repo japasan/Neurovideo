@@ -1,4 +1,4 @@
-HUMANOS VS IA   ·   0.8.1
+HUMANOS VS IA   ·   0.8.3
 
 INICIO EN MAC
 Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
@@ -25,7 +25,7 @@ CUENTAS
 Los administradores crean investigadores y otros administradores, actualizan
 usuarios, restablecen contraseñas y desactivan cuentas. Los administradores
 no se cuentan como investigadores. Cada investigador tiene un usuario único
-de 3 a 48 caracteres y una contraseña de 12 a 128 caracteres. Los usuarios
+de 3 a 48 caracteres y una contraseña de 6 a 128 caracteres. Los usuarios
 no distinguen mayúsculas de minúsculas. Se aceptan letras a–z, números,
 punto, guion y guion bajo, empezando por una letra o un número.
 La contraseña se guarda como verificador con sal individual. Dejarla en
@@ -58,3 +58,14 @@ análisis principal. En Análisis se pueden exportar las tablas y registros.
 Para internet utiliza README.md y render.yaml. No publiques
 bases, archivos de pacientes ni secretos en el repositorio. Validar primero
 con material sintético. Revisa antes el alojamiento y los controles con el centro.
+
+ACTUALIZACIÓN 0.8.3
+En Administración, al incorporar uno o varios vídeos, selecciona el código
+ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
+no epiléptico y es una opción interna del estudio. En Administración o
+Investigación puedes editar la referencia. Los dictámenes históricos se
+conservan. Si existe un código adjudicado se propone al completar la ficha.
+Confirma la procedencia en los vídeos antiguos. La nueva referencia tiene
+prioridad en el análisis y se exporta en videos.csv. Las cuentas de
+investigador no reciben la referencia. Los campos de experiencia se han
+retirado de los formularios y exportaciones sin borrar datos históricos.
