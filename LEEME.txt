@@ -1,4 +1,4 @@
-HUMANOS VS IA   ·   0.9.4
+HUMANOS VS IA   ·   0.9.6
 
 INICIO EN MAC
 Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
@@ -11,7 +11,7 @@ otro administrador activo para restablecerlas desde la interfaz.
 Cierra sesión y detén la aplicación con Control+C.
 
 DATOS
-La versión 0.9.4 conserva la carpeta humanos_080 de la serie 0.8.
+La versión 0.9.6 conserva la carpeta humanos_080 de la serie 0.8.
 Haz copia del directorio completo antes de actualizar. Las instalaciones
 nuevas empiezan con una cuenta de administración y el banco vacío.
 
@@ -38,7 +38,7 @@ generar un archivo distinto. No se comparan pacientes ni escenas similares.
 La segunda sesión se abre automáticamente para cada participante al
 transcurrir el plazo desde el cierre del último caso de su primera sesión.
 En Administración puedes ajustar la espera de 0 a 365 días. Por defecto
-son 21 días de 24 horas. Los cambios respetan las fechas ya asignadas.
+son 14 días de 24 horas. Los cambios respetan las fechas ya asignadas.
 Las pruebas usan cero días. Las fechas se muestran en la hora local del
 dispositivo. La pantalla en espera comprueba la apertura cada 15 segundos
 mientras esté visible. Si caduca el acceso, vuelve a identificarte.
@@ -73,7 +73,7 @@ Para internet utiliza README.md y render.yaml. No publiques
 bases, archivos de pacientes ni secretos en el repositorio. Validar primero
 con material sintético. Revisa antes el alojamiento y los controles con el centro.
 
-ACTUALIZACIÓN 0.9.4
+ACTUALIZACIÓN 0.9.6
 En Administración, al incorporar uno o varios vídeos, selecciona el código
 ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
 no epiléptico y es una opción interna del estudio. En Administración puedes editar la referencia. Los dictámenes históricos se
@@ -83,7 +83,7 @@ prioridad en el análisis y se exporta en videos.csv. Las cuentas de
 investigador no reciben la referencia. Los campos de experiencia se han
 retirado de los formularios y exportaciones sin borrar datos históricos.
 
-VERSIÓN 0.9.4
+VERSIÓN 0.9.6
 En Naturaleza del episodio elige Sí o No antes de puntuar. Sí habilita
 6–10 y No habilita 1–5. No valorable deja sin puntuación el episodio.
 Al cambiar la respuesta se descartan los datos incompatibles.
@@ -101,3 +101,17 @@ lecturas humanas. Los registros de IA son comunes. Los investigadores
 de baja aparecen si tienen alguna respuesta para el vídeo.
 La miniatura abre el reproductor. Para editar, eliminar o importar datos
 de IA mediante CSV, utiliza Administración.
+
+REINICIO DEL ESTUDIO · 0.9.6
+En Administración, Reset investigadores y valoraciones muestra un resumen.
+Para ejecutar el borrado definitivo introduce la contraseña de la cuenta
+administradora conectada y pulsa Confirmar reinicio definitivo. Cancelar
+cierra la ventana sin borrar datos. Guarda una copia si necesitas el historial.
+
+Se eliminan investigadores, cuentas de investigador, asignaciones, lecturas
+humanas de estudio y de prueba y fechas de apertura.
+Se cierran las demás sesiones y el intervalo vuelve a 14 días. Se conservan
+los administradores, archivos de vídeo, fichas y referencias diagnósticas,
+así como los registros completos de las tres IA y sus correcciones.
+Si hay dictámenes antiguos se conserva su código final, si existe.
+Actualizar el programa no ejecuta el reinicio.

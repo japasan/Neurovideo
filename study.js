@@ -65,7 +65,7 @@ function diagnosis(v){
 }
 function refCell(v){
  const r=data.diagnoses[v]
- return '<div style="white-space:normal;min-width:190px;margin:6px 0"><b>'+label(r?.code||oldCode(v))+'</b><br><small>'+esc(r?data.sources[r.source]:'Procedencia pendiente')+'</small><br>'+button(r?'Editar referencia':'Completar referencia','diagnosis('+v+')')+'</div>'
+ return '<div style="white-space:normal;min-width:190px;margin:6px 0"><b>'+label(r?.code||oldCode(v))+'</b><br><small>'+esc(data.sources[r?.source]||'Procedencia pendiente')+'</small><br>'+button(r?'Editar referencia':'Completar referencia','diagnosis('+v+')')+'</div>'
 }
 function sessionProgress(p,t=0){
  const total=data.clips.length
@@ -125,7 +125,7 @@ function researchBank(t){
   }).join('')
   const human='<table class=peopleResults aria-label="Investigadores '+id(v)+'"><thead><tr><th rowspan=2 scope=col>Investigador</th><th colspan=2 scope=colgroup>1.ª sesión</th><th colspan=2 scope=colgroup>2.ª sesión</th></tr><tr>'+('<th scope=col>Crisis</th><th scope=col>Tipo ILAE 2025</th>').repeat(2)+'</tr></thead><tbody>'+(readers||'<tr><td colspan=5>Sin investigadores</td></tr>')+'</tbody></table>'
   const ai='<table class=aiResults aria-label="Determinaciones de IA '+id(v)+'"><thead><tr><th scope=col>N.º</th>'+systems.map(m=>'<th scope=col>'+m+'</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr><th scope=row>'+n+'</th>'+systems.map(m=>aiResult(runs.get([v,m,n].join(':')))).join('')+'</tr>').join('')+'</tbody></table>'
-  return '<section class=videoReport><div class=reportHead>'+thumbnail(v)+'<div><strong>'+id(v)+' · '+esc(c.filename||'Sin nombre')+'</strong><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(ref?data.sources[ref.source]:'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></section>'
+  return '<section class=videoReport><div class=reportHead>'+thumbnail(v)+'<div><strong>'+id(v)+' · '+esc(c.filename||'Sin nombre')+'</strong><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(data.sources[ref?.source]||'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></section>'
  }).join('')
 }
 function researchPage(){

@@ -26,9 +26,14 @@ dialog{width:min(770px,96vw);max-height:92vh;overflow:auto}textarea{width:100%;f
 .reportTables .negative{color:#274e86;background:#e4edff}
 .reportTables .excluded{color:#84531a;background:#fff0d6}
 @media(max-width:1120px){.reportTables{grid-template-columns:minmax(0,1fr)}}
+button.resetStudy{background:#b42331;color:white;border:1px solid #981d29;font-weight:700}
+button.resetStudy:hover{background:#911b27}button.resetStudy:disabled{opacity:.6;cursor:wait}
+#resetForm .warning{background:#fff1f1;color:#87212b;border-left:4px solid #b42331;padding:12px}
+#resetForm input{display:block;width:100%;margin:7px 0 15px}
+#resetForm .actions{justify-content:flex-end}
 </style>
-<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.9.4</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
-<main id=main></main><footer>Versión 0.9.4</footer>
+<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.9.6</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
+<main id=main></main><footer>Versión 0.9.6</footer>
 <dialog id=modal><div id=body></div><p id=err role=alert></p></dialog><div role=status hidden id=toast></div>
 <script>
 const $=id=>document.getElementById(id),esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
@@ -100,12 +105,45 @@ function renameClip(v){
  const filename=prompt('Nombre del vídeo '+id(v)+' en el banco',clip.filename)
  if(filename?.trim())applyChange({op:'rename',v,filename:filename.trim()})
 }
+async function resetDialog(){
+ if(!admin||busy||$('modal').open)return
+ if(dirty.size)return notify('Guarda o descarta los cambios de IA antes de continuar.')
+ busy=true
+ try{
+  await load()
+  if(data.locked||!admin){render();return}
+  const counts=[data.people.length,data.reads.length,data.follow.filter(x=>x.stamp).length,data.runs.length,data.clips.length]
+  modal('<form id=resetForm><h2>Reset investigadores y valoraciones</h2>'+
+   '<p class=warning><b>Esta acción es irreversible.</b> Se eliminarán los perfiles activos y de baja, sus accesos y sus valoraciones de estudio y de prueba en ambas sesiones.</p>'+
+   '<div class=stats>'+stat(counts[0],'Investigadores')+stat(counts[1]+counts[2],'Registros humanos')+stat(counts[3],'Registros de IA que se conservan')+'</div>'+
+   '<p>Se conservarán los '+counts[4]+' vídeos con sus fichas y diagnósticos de referencia, las cuentas de administrador y <b>todas las valoraciones de ChatGPT, Gemini y Claude con su historial de correcciones</b>. Se cerrarán las demás sesiones y la espera volverá a 14 días.</p>'+
+   '<label>Contraseña de administrador · '+esc(data.username)+'<input type=password name=password required maxlength=128 autocomplete=current-password></label>'+
+   '<div class=actions><button type=button id=abortReset autofocus>Cancelar</button><button type=submit class=resetStudy id=doReset>Confirmar reinicio definitivo</button></div></form>')
+  $('abortReset').onclick=()=>$('modal').close()
+  $('resetForm').onsubmit=async e=>{
+   e.preventDefault()
+   if(busy)return
+   const field=e.target.elements.password,submit=$('doReset'),cancelBtn=$('abortReset')
+   const password=field.value
+   field.value='';$('err').textContent=''
+   busy=true;submit.disabled=cancelBtn.disabled=true
+   $('modal').oncancel=event=>event.preventDefault()
+   try{
+    await post({op:'reset_study',password,counts,confirm:true})
+    $('modal').close()
+    pid=caseId=0;mode=null;subset='Todo';strong=false;reps=0;tab=3
+    await load();render();notify('Reinicio completado. Se conservan los vídeos y las valoraciones de IA.')
+   }catch(err){error(err);field.focus()}
+   finally{busy=false;submit.disabled=cancelBtn.disabled=false;$('modal').oncancel=null}
+  }
+ }finally{busy=false}
+}
 function management(){
  if(!admin)return loginForm()
- return title('Administración','Todos los investigadores valoran todos los vídeos del banco.',button('+ Alta de investigador','edit(0)','primary'))+
+ return title('Administración','Todos los investigadores valoran todos los vídeos del banco.',button('Reset investigadores y valoraciones','resetDialog()','resetStudy'))+
  '<div class=stats>'+stat(active().length,'Investigadores activos')+stat(data.clips.length,'Vídeos')+stat(data.clips.reduce((n,c)=>n+c.reviews[0][0]+c.reviews[0][1],0),'Lecturas de ambas sesiones')+'</div>'+
  sessionPanel()+adminList()+'<article><div class=line><div><h2>Modo investigador</h2><p>Selecciona un perfil para abrir sus casos.</p></div><div class=actions>'+(active().length?'<select aria-label="Investigador" onchange="pid=+this.value;subtitle()">'+peopleOptions(pid)+'</select>'+button('Entrar en prueba','enter(1)','primary')+(data.demo?'':button('Registrar en estudio','enter(0)')):button('Crear primer perfil','edit(0)'))+'</div></div><small>La prueba recorre el banco completo sin afectar al progreso del estudio.</small></article>'+
- '<article><h2>Investigadores y progreso</h2>'+table('Investigador|Perfil y centro|1.ª sesión|2.ª sesión|Estado individual|Gestión',data.people.map(p=>'<tr><td><b>'+personName(p)+'</b><br><small>'+id(p.id,'I')+' · '+esc(p.username)+'</small> <span class="badge '+(p.active?'':'gray')+'">'+(p.active?'Activo':'Baja')+'</span></td><td>'+esc(p.role)+'<br><small>'+esc(p.center)+'</small></td>'+sessionProgress(p)+readerStage(p)+'<td>'+button('Editar','edit('+p.id+')')+button(p.active?'Dar de baja':'Reactivar','toggle('+p.id+')',p.active?'danger':'')+((data.reads.some(a=>a.trial&&a.p==p.id)||data.follow.some(a=>a.trial&&a.p==p.id&&a.stamp))?button('Borrar pruebas','resetTest('+p.id+')'):'')+'</td></tr>').join(''),'Aún no hay participantes. Crea un perfil para empezar.')+'<p><small>Los nuevos vídeos se incorporan a todos los perfiles activos. Las bajas conservan sus lecturas.</small></p></article>'+
+ '<article><div class=line><h2>Investigadores y progreso</h2>'+button('+ Alta de investigador','edit(0)','primary')+'</div>'+table('Investigador|Perfil y centro|1.ª sesión|2.ª sesión|Estado individual|Gestión',data.people.map(p=>'<tr><td><b>'+personName(p)+'</b><br><small>'+id(p.id,'I')+' · '+esc(p.username)+'</small> <span class="badge '+(p.active?'':'gray')+'">'+(p.active?'Activo':'Baja')+'</span></td><td>'+esc(p.role)+'<br><small>'+esc(p.center)+'</small></td>'+sessionProgress(p)+readerStage(p)+'<td>'+button('Editar','edit('+p.id+')')+button(p.active?'Dar de baja':'Reactivar','toggle('+p.id+')',p.active?'danger':'')+((data.reads.some(a=>a.trial&&a.p==p.id)||data.follow.some(a=>a.trial&&a.p==p.id&&a.stamp))?button('Borrar pruebas','resetTest('+p.id+')'):'')+'</td></tr>').join(''),'Aún no hay participantes. Crea un perfil para empezar.')+'<p><small>Los nuevos vídeos se incorporan a todos los perfiles activos. Las bajas conservan sus lecturas.</small></p></article>'+
  '<article><div class=line><div><h2>Banco de vídeos</h2><p>Los duplicados exactos se detectan aunque cambie el nombre. Usa clips sin identificadores. Se recomienda MP4 H.264. Máximo 2 GB por vídeo.</p></div><input hidden type=file multiple accept=".mp4,.mov,.webm,.m4v" id=files onchange="prepareVideos(this)">'+button('+ Incorporar vídeos',"$('files').click()",'primary')+'</div><p id=uploads role=status></p>'+
  bank()+'</article>'
 }

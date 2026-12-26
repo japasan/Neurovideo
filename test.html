@@ -186,7 +186,7 @@ f.onsubmit=ev=>{
  if(score>=6&&!code)return $('msg').textContent='Selecciona un código ILAE.'
  if(score>=6&&(!code||(certainty===null&&!$('nvType').checked)))return $('msg').textContent='Selecciona un tipo y su confianza (0–5) o marca No valorable para la confianza.'
  vid.pause()
- record={version:'0.9.4',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':decision(),no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
+ record={version:'0.9.6',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':decision(),no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
  $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':nv?'No valorable':'¿Es una crisis epiléptica? '+(decision()==='E'?'Sí':'No'),r||nv?'':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:''].join('\n')
  $('review').showModal()}
 $('back').onclick=()=>$('review').close()

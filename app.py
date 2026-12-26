@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.9.4."""
+"""Humanos vs IA · Servicio WSGI, versión 0.9.6."""
 import research as rs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
 from pathlib import Path
@@ -55,7 +55,11 @@ def init():
         c.execute('create table if not exists study_phase(id integer primary key, phase integer check(phase in (1,2)))')
         first=c.execute('insert or ignore into study_phase values(1,1)').rowcount
         c.execute('create table if not exists protocol(id integer primary key, days integer not null)')
-        migrate=c.execute('insert or ignore into protocol values(1,21)').rowcount
+        migrate=c.execute('insert or ignore into protocol(id,days) values(1,14)').rowcount
+        # Apply the former default only once. Scheduled openings stay fixed.
+        if 'default_revision' not in {r[1] for r in c.execute('pragma table_info(protocol)')}:
+            c.execute('alter table protocol add column default_revision integer not null default 1')
+            c.execute('update protocol set days=14 where id=1 and days=21')
         c.execute('create table if not exists openings(p integer references people,trial integer,finished text,opens text,primary key(p,trial))')
         legacy=migrate and c.execute('select phase from study_phase where id=1').fetchone()[0]==2
         for person in rows(c,'select id from people where active=1'):
@@ -192,6 +196,40 @@ def change(c,d):
         schedule(c,p,trial)
     else:raise ValueError('Acción desconocida.')
     return {'p':p}
+def reset_counts(c):
+    return [c.execute('select count(*) from '+query).fetchone()[0] for query in (
+        'people','readings','follow where answer is not null','runs','clips')]
+
+def reset_study(c,sid,uid,d):
+    password=d.get('password')
+    require(isinstance(password,str) and 0<len(password)<=128,'Introduce tu contraseña de administrador.')
+    require(d.get('confirm') is True,'Falta confirmar el reinicio.')
+    c.execute('begin immediate')
+    account_row=c.execute('''select a.salt,a.verifier from accounts a join sessions s on s.account=a.id
+        where s.digest=? and s.expires>? and s.p=0 and a.id=? and a.person is null and a.active=1''',
+        (sid,int(time.time()),uid)).fetchone()
+    require(account_row,'Se necesita una sesión de administrador activa.')
+    now=int(time.time())
+    if len(failed)>=60 and failed[-60]>now-60:
+        raise ValueError('Demasiados intentos. Espera un minuto.')
+    if not secrets.compare_digest(derive(password,account_row['salt']),account_row['verifier']):
+        failed.append(now)
+        raise ValueError('Contraseña de administrador incorrecta. No se ha eliminado ningún dato.')
+    require(d.get('counts')==reset_counts(c),'Han cambiado los registros. Cierra la ventana y vuelve a revisar el resumen.')
+    # Preserve the final reference of legacy cases without keeping individual votes.
+    for v, in c.execute('select distinct v from votes where v not in (select v from diagnoses)').fetchall():
+        code=rs.reference(rows(c,'select code from votes where v=? order by slot',(v,)))
+        if code:c.execute("insert into diagnoses values(?,?,'')",(v,code))
+    c.execute('delete from sessions where digest<>?',(sid,))
+    c.execute('delete from accounts where person is not null')
+    if c.execute("select 1 from sqlite_master where type='table' and name='experience'").fetchone():
+        c.execute('delete from experience')
+    for table in ('votes','follow','readings','release_results','openings','tasks','people'):
+        c.execute('delete from '+table)
+    c.execute('update study_phase set phase=1 where id=1')
+    c.execute('update protocol set days=14 where id=1')
+    return {'ok':True}
+
 def remove_clip(c,d):
     v=int(d['v'])
     c.execute('begin immediate')
@@ -389,6 +427,7 @@ def application(env,respond):
                 if op!='read' or (d.get('p'),d.get('trial'))!=(p,t):return fail()
                 require(current['stage'] in ('first','second'),'No hay una sesión abierta. Actualiza la página.')
                 result=rs.follow_save(c,d,TYPES) if second else change(c,d)
+            elif op=='reset_study':result=reset_study(c,sid,uid,d)
             elif op=='remove_clip':result=remove_clip(c,d)
             elif op=='enter':
                 target=d['p'];test=d['trial']
@@ -430,7 +469,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.9.4',ORIGIN,flush=True)
+        print('Humanos vs IA 0.9.6',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()
