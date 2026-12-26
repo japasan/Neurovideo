@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.9.8
+# Humanos vs IA · 0.9.9
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.9.8 desde 0.8.x o 0.9.0
+## Actualizar a 0.9.9 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las

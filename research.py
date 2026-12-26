@@ -179,10 +179,13 @@ ORIGINS = {
     "reference": "Gailson T, Gunasekaran PK, Saini AG, Reddy C. Tremors in Infantile Tremor Syndrome Mimicking Epilepsia Partialis Continua. J Mov Disord. 2024;17(3):351-353. doi: 10.14802/jmd.24074."
   }
 }
-RECORDINGS=('Domiciliario','Vídeo-EEG','Otro')
+RECORDINGS=('Vídeo','vEEG')
+LEGACY_RECORDINGS={'Domiciliario':'Vídeo','Vídeo-EEG':'vEEG','Otro':''}
 def normalize_meta(a):
-    if a.get('origen') in RECORDINGS:
-        a['tipo_grabacion']=a.pop('origen')
+    if (a.get('origen') in RECORDINGS or a.get('origen') in LEGACY_RECORDINGS):
+        a.setdefault('tipo_grabacion',a.pop('origen'))
+    if a.get('tipo_grabacion') in LEGACY_RECORDINGS:
+        a['tipo_grabacion']=LEGACY_RECORDINGS[a['tipo_grabacion']]
     return a
 
 def metadata(c):
@@ -234,7 +237,7 @@ def admin(c,d,labels,demo):
         check(isinstance(a,dict) and all(isinstance(z,str) and len(z)<=80 for z in a.values()),'Datos inválidos.')
         previous=c.execute('select info from meta where v=?',(v,)).fetchone()
         old=normalize_meta(json.loads(previous[0])) if previous else {}
-        if a.get('origen') in RECORDINGS and 'tipo_grabacion' not in a:
+        if (a.get('origen') in RECORDINGS or a.get('origen') in LEGACY_RECORDINGS) and 'tipo_grabacion' not in a:
             a=normalize_meta(a)
         for key in ('origen','tipo_grabacion'):
             if key not in a and key in old:a[key]=old[key]
@@ -356,7 +359,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
     refs={v:reference(a) for v,a in votes.items() if v in vids and (not strong or all('EEG' in j['evidence'] for j in a))}
     for v,r in info['diagnoses'].items():
         refs.pop(v,None)
-        if v in vids and (not strong or md.get(v,{}).get('tipo_grabacion')=='Vídeo-EEG'):
+        if v in vids and (not strong or md.get(v,{}).get('tipo_grabacion')=='vEEG'):
             refs[v]=r['code']
     refs={v:z for v,z in refs.items() if istype(z)}
     hum=[]

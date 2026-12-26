@@ -29,7 +29,7 @@ function originField(value){
 }
 function metaForm(v){
  const a=data.meta[v]||{},yn=['Sí','No','No valorable']
- const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Domiciliario','Vídeo-EEG','Otro']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','Interacción durante la crisis',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
+ const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Vídeo','vEEG']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','Interacción durante la crisis',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
  modal('<h2>Ficha técnica · '+id(v)+'</h2><video controls preload="metadata" style="max-height:24vh" onloadedmetadata="if(Number.isFinite(this.duration))$(\'lengthSec\').value=this.duration.toFixed(2)" src="/video/'+v+'"></video><p class=compact>Repite el mismo código seudónimo para los vídeos de un mismo paciente. Evita nombres, iniciales y números de historia.</p><form onsubmit="applyChange({op:\'meta\',v:'+v+',info:fields(event)})"><div class=grid>'+
  inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>'+submits('Guardar ficha'))
  const source=$('body').querySelector('select[name=origen]')
@@ -146,9 +146,9 @@ function researchPage(){
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
- '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Domiciliario','Vídeo-EEG','Otro','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'<optgroup label="Fuente">'+originOptions().map(([k,t])=>opt('origen='+k,t,subset)).join('')+'</optgroup></select></label>'+
+ '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Vídeo','vEEG','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'<optgroup label="Fuente">'+originOptions().map(([k,t])=>opt('origen='+k,t,subset)).join('')+'</optgroup></select></label>'+
  '<label>IC por paciente<select onchange="reps=+this.value;calculate()">'+[0,500,2000,5000].map(n=>opt(n,n?n+' réplicas':'Sin remuestreo',reps)).join('')+'</select></label>'+
- '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vídeo-EEG en la ficha o en todos los dictámenes antiguos</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
+ '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vEEG en la ficha o en todos los dictámenes antiguos</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
  '<p class=compact>Las κ se promedian entre parejas evaluables. La naturaleza incluye E, NE e IND. Para el tipo se requieren dos códigos ILAE. El guion indica que el resultado no se puede estimar. Los IC son condicionales a los lectores incluidos.</p></article><div id=analysisBody></div>'
 }
 function optionsFor(op){return {op,trial:selectedMode(),B:reps,subset,strong}}
@@ -161,7 +161,7 @@ async function calculate(){
  const [v,h,r,p,missing]=report.summary
  node.innerHTML='<div class=stats>'+stat(v,'Vídeos')+stat(h,'Clínicos con lecturas')+stat(r,'Referencias ILAE')+stat(p,'Unidades de remuestreo')+'</div>'+
  (missing?'<div class=trial>'+missing+' vídeos sin código de paciente. Cada uno se considera independiente. Completa las fichas antes de estimar los intervalos.</div>':'')+
- '<p class=sideline>Las comparaciones de exactitud requieren referencia adjudicada. La selección de vídeo-EEG solo afecta a ese análisis. Las estimaciones por subgrupo son exploratorias.</p>'+
+ '<p class=sideline>Las comparaciones de exactitud requieren referencia adjudicada. La selección de vEEG solo afecta a ese análisis. Las estimaciones por subgrupo son exploratorias.</p>'+
  report.tables.map((x,i)=>{
  const heat=x.name.startsWith('Matriz'),max=heat?Math.max(1,...x.body.flatMap(row=>row.slice(1))):1
  const tr=x.body.map(row=>'<tr>'+row.map((v,j)=>heat&&j?'<td class=heat style="background:rgba(0,142,134,'+(0.04+0.55*Math.sqrt(v/max))+')">'+esc(v)+'</td>':'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')
