@@ -21,11 +21,21 @@ function groupedCodes(options,value){
 function codes(){return Object.keys(data.labels).sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).map(k=>[k,k+' · '+data.labels[k]])}
 function submits(t){return '<div class=actions><button type=submit class=primary>'+t+'</button>'+cancel+'</div></form>'}
 function fields(e){e.preventDefault();return Object.fromEntries(new FormData(e.target))}
+function originOptions(){
+ return Object.keys(data.origins).sort().map(k=>[k,k+' · '+data.origins[k].label])
+}
+function originField(value){
+ return '<div style="grid-column:1/-1;min-width:0">'+selectField('origen','Fuente',originOptions(),value)+'<small id="originCitation" style="display:block;overflow-wrap:anywhere;line-height:1.45;margin-top:8px;color:#40586d" aria-live="polite"></small></div>'
+}
 function metaForm(v){
  const a=data.meta[v]||{},yn=['Sí','No','No valorable']
- const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['origen','Origen',['Domiciliario','Vídeo-EEG','Otro']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','Interacción durante la crisis',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
+ const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Domiciliario','Vídeo-EEG','Otro']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','Interacción durante la crisis',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
  modal('<h2>Ficha técnica · '+id(v)+'</h2><video controls preload="metadata" style="max-height:24vh" onloadedmetadata="if(Number.isFinite(this.duration))$(\'lengthSec\').value=this.duration.toFixed(2)" src="/video/'+v+'"></video><p class=compact>Repite el mismo código seudónimo para los vídeos de un mismo paciente. Evita nombres, iniciales y números de historia.</p><form onsubmit="applyChange({op:\'meta\',v:'+v+',info:fields(event)})"><div class=grid>'+
- inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>selectField(k,t,opts,a[k])).join('')+'</div>'+submits('Guardar ficha'))
+ inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>'+submits('Guardar ficha'))
+ const source=$('body').querySelector('select[name=origen]')
+ const update=()=>{$('originCitation').textContent=data.origins[source.value]?.reference||'Selecciona una única fuente del vídeo.'}
+ source.onchange=update
+ update()
 }
 function runAt(v,m,n){return data.runs.find(a=>a.v===v&&a.model===m&&a.n===n)}
 function models(v,m=0,n=1){
@@ -136,7 +146,7 @@ function researchPage(){
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
- '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Domiciliario','Vídeo-EEG','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'</select></label>'+
+ '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Domiciliario','Vídeo-EEG','Otro','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'<optgroup label="Fuente">'+originOptions().map(([k,t])=>opt('origen='+k,t,subset)).join('')+'</optgroup></select></label>'+
  '<label>IC por paciente<select onchange="reps=+this.value;calculate()">'+[0,500,2000,5000].map(n=>opt(n,n?n+' réplicas':'Sin remuestreo',reps)).join('')+'</select></label>'+
  '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vídeo-EEG en la ficha o en todos los dictámenes antiguos</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
  '<p class=compact>Las κ se promedian entre parejas evaluables. La naturaleza incluye E, NE e IND. Para el tipo se requieren dos códigos ILAE. El guion indica que el resultado no se puede estimar. Los IC son condicionales a los lectores incluidos.</p></article><div id=analysisBody></div>'

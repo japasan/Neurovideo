@@ -33,8 +33,160 @@ def validate_reference(code,source,labels):
     check(source in SOURCES,'Selecciona la procedencia del diagnóstico.')
 def save_reference(c,v,code,source):
     c.execute('insert or replace into diagnoses(v,code,source) values(?,?,?)',(v,code,source))
+ORIGINS = {
+  "001": {
+    "label": "Mis vídeos propios",
+    "reference": "Mis vídeos propios"
+  },
+  "002": {
+    "label": "Kapoor D · Epileptic Disord · 2025",
+    "reference": "Kapoor D, Sharma S, Kaminska A, Nabbout R, Chemaly N, Schiff M, et al. Seizures and electroencephalographic findings in inborn errors of metabolism: Clues to differential diagnosis in the neonatal period, infancy, childhood and adolescence, and review of the literature. Epileptic Disord. 2025;27(5):745-802. doi: 10.1002/epd2.70065."
+  },
+  "003": {
+    "label": "ILAE · EpilepsyDiagnosis.org",
+    "reference": "International League Against Epilepsy. EpilepsyDiagnosis.org."
+  },
+  "004": {
+    "label": "Melikishvili G · Sleep Adv · 2022",
+    "reference": "Melikishvili G, Sharkov A, Gachechiladze T, Tomenko T, Pivovarova A, Volkov I, et al. Epileptic spasms with terror during sleep in CDKL5 encephalopathy. Sleep Adv. 2022;3(1):zpac010. doi: 10.1093/sleepadvances/zpac010."
+  },
+  "005": {
+    "label": "Chandrasekhar V · Cureus · 2024",
+    "reference": "Chandrasekhar V, Balakrishnan RK, K V, Rachakonda S. Clinical Insights Into Eating-Induced Reflex Epilepsy: A Case Report of an Eight-Year-Old Girl. Cureus. 2024;16(8):e67862. doi: 10.7759/cureus.67862."
+  },
+  "006": {
+    "label": "Kage A · Front Pediatr · 2025",
+    "reference": "Kage A, Santana YC, Malcolm IL, Francia C, Yoong M, Wertheim D, et al. Continuous video recording with simultaneous amplitude-integrated EEG monitoring to improve seizure recognition in newborns. Front Pediatr. 2025;13:1585606. doi: 10.3389/fped.2025.1585606."
+  },
+  "007": {
+    "label": "Uchida D · Epilepsia Open · 2022",
+    "reference": "Uchida D, Ono T, Honda R, Watanabe Y, Toda K, Baba S, et al. Asymmetric epileptic spasms after corpus callosotomy in children with West syndrome may be a good indicator for unilateral epileptic focus and subsequent resective surgery. Epilepsia Open. 2022;7(3):474-487. doi: 10.1002/epi4.12631."
+  },
+  "008": {
+    "label": "Zhong M · Medicine (Baltimore) · 2019",
+    "reference": "Zhong M, Liao S, Li T, Wu P, Wang Y, Wu F, et al. Early diagnosis improving the outcome of an infant with epileptic encephalopathy with cytoplasmic FMRP interacting protein 2 mutation: Case report and literature review. Medicine (Baltimore). 2019;98(44):e17749. doi: 10.1097/md.0000000000017749."
+  },
+  "009": {
+    "label": "Neubauer BA · Cureus · 2026",
+    "reference": "Neubauer BA, Spors H. Marked Improvement in Epilepsy, Movement Disorder and Behaviour in a Child With CDKL5 Deficiency Disorder Treated With Ganaxolone and Fenfluramine: A Case Report. Cureus. 2026;18(11):e119576. doi: 10.7759/cureus.119576."
+  },
+  "010": {
+    "label": "Nadeem F · Cureus · 2023",
+    "reference": "Nadeem F, Ali M, Hameed N. Focal Seizures in a Child Receiving Terbutaline Sulfate: A Case Report. Cureus. 2023;15(8):e43540. doi: 10.7759/cureus.43540."
+  },
+  "011": {
+    "label": "Wu R · BMC Pediatr · 2025",
+    "reference": "Wu R, Li X, He Z, Meng Z, Liang L, Tang W. Multiple phenotypic traits including developmental impairment in a Chinese family with infantile convulsion and choreoathetosis syndrome: a case study expanding the clinical spectrum of prrt2-related syndrome. BMC Pediatr. 2025;25(1):769. doi: 10.1186/s12887-025-06180-9."
+  },
+  "012": {
+    "label": "Wu J · Front Pediatr · 2026",
+    "reference": "Wu J, Deng J, Xu M, Huang L, Zhao G. Overreliance on EEG normalization: a case report of DEE-SWAS treated as presumed NCSE leading to avoidable escalation. Front Pediatr. 2026;14:1835013. doi: 10.3389/fped.2026.1835013."
+  },
+  "013": {
+    "label": "Accogli A · Neurology · 2021",
+    "reference": "Accogli A, Wiegand G, Scala M, Cerminara C, Iacomino M, Riva A, et al. Clinical and Genetic Features in Patients With Reflex Bathing Epilepsy. Neurology. 2021;97(6):e577-e586. doi: 10.1212/wnl.0000000000012298."
+  },
+  "014": {
+    "label": "Zhang J · CNS Neurosci Ther · 2022",
+    "reference": "Zhang J, Wu D, Ji C, Li Y, Zhang X, Sun L, et al. Epileptic seizure induced by rapid repetitive limb movements. CNS Neurosci Ther. 2022;28(12):2331-2334. doi: 10.1111/cns.13968."
+  },
+  "015": {
+    "label": "Li H · Front Pharmacol · 2024",
+    "reference": "Li H, Chen X, Chen L, Li J, Liu X, Chen C, et al. Case report: Acute severe hyponatremia-induced seizures in a newborn: a community-acquired case and literature review. Front Pharmacol. 2024;15:1391024. doi: 10.3389/fphar.2024.1391024."
+  },
+  "016": {
+    "label": "Chen WH · Children (Basel) · 2022",
+    "reference": "Chen WH, Chan OW, Lin JJ, Chiang MC, Hsia SH, Wang HS, et al. Electrographic Seizures in Neonates with a High Risk of Encephalopathy. Children (Basel). 2022;9(6):770. doi: 10.3390/children9060770."
+  },
+  "017": {
+    "label": "Cavalli A · J Clin Med · 2026",
+    "reference": "Cavalli A, Peluso F, Frattini D, Cesaroni CA, Bondi C, Malmusi G, et al. Feeding-Triggered Seizures in a Newborn with AP1S1-Related MEDNIK Syndrome: Expanding the Phenotype of a Hyper-Rare Disease. J Clin Med. 2026;15(1):106. doi: 10.3390/jcm15010106."
+  },
+  "018": {
+    "label": "Kanai S · Front Neurol · 2020",
+    "reference": "Kanai S, Okanishi T, Nishimura M, Oguri M, Enoki H, Maegaki Y, et al. Insufficient Efficacy of Corpus Callosotomy for Epileptic Spasms With Biphasic Muscular Contractions. Front Neurol. 2020;11:232. doi: 10.3389/fneur.2020.00232."
+  },
+  "019": {
+    "label": "Luo X · Front Pediatr · 2026",
+    "reference": "Luo X, Kuang G, Jiang J, Wei P, Shu X. EEG and seizures of pertussis encephalopathy in infants. Front Pediatr. 2026;14:1679807. doi: 10.3389/fped.2026.1679807."
+  },
+  "020": {
+    "label": "Sampat V · Ann Child Neurol Soc · 2023",
+    "reference": "Sampat V, Singh A, Patel H. Atonic-BECTS: An unusual presentation of self-limited epilepsy in childhood. Ann Child Neurol Soc. 2023;1(4):320-323. doi: 10.1002/cns3.20043."
+  },
+  "021": {
+    "label": "Zhang X · Ther Adv Neurol Disord · 2026",
+    "reference": "Zhang X, Zha M, Ren J, Chen J, Zhou D, Sander JW, et al. Narcolepsy with co-occurring epilepsy: diagnostic pitfalls and management strategy. Ther Adv Neurol Disord. 2026;19:17562864261453762. doi: 10.1177/17562864261453762."
+  },
+  "022": {
+    "label": "Guella I · Neurol Genet · 2016",
+    "reference": "Guella I, Huh L, McKenzie MB, Toyota EB, Bebin EM, Thompson ML, et al. De novo FGF12 mutation in 2 patients with neonatal-onset epilepsy. Neurol Genet. 2016;2(6):e120. doi: 10.1212/nxg.0000000000000120."
+  },
+  "023": {
+    "label": "Solazzi R · Neurol Genet · 2022",
+    "reference": "Solazzi R, Moscatelli M, Sebastiano DR, Canafoglia L, Pezzoli L, Iascone M, et al. Severe Epilepsy and Movement Disorder May Be Early Symptoms of TMEM106B-Related Hypomyelinating Leukodystrophy. Neurol Genet. 2022;8(5):e200022. doi: 10.1212/nxg.0000000000200022."
+  },
+  "024": {
+    "label": "Darra F · Neurol Genet · 2021",
+    "reference": "Darra F, Lo Barco T, Opri R, Parrini E, Bianchini C, Fiorini E, et al. Migrating Focal Seizures and Myoclonic Status in ARV1-Related Encephalopathy. Neurol Genet. 2021;7(3):e593. doi: 10.1212/nxg.0000000000000593."
+  },
+  "025": {
+    "label": "Vlaskamp DRM · Neurology · 2019",
+    "reference": "Vlaskamp DRM, Shaw BJ, Burgess R, Mei D, Montomoli M, Xie H, et al. SYNGAP1 encephalopathy: A distinctive generalized developmental and epileptic encephalopathy. Neurology. 2019;92(2):e96-e107. doi: 10.1212/wnl.0000000000006729."
+  },
+  "026": {
+    "label": "Salahat D · Oxf Med Case Reports · 2026",
+    "reference": "Salahat D, Mujahed R, Jaber M, Tahayneh M, Khalifa N, Alnjoom Q, et al. A rare early-onset bilateral renal cysts, focal seizures in a 1-year-old male with tuberous sclerosis and No mutation identified. Oxf Med Case Reports. 2026;2026(1):omaf187. doi: 10.1093/omcr/omaf187."
+  },
+  "027": {
+    "label": "Kamate M · Ann Indian Acad Neurol · 2025",
+    "reference": "Kamate M, Basanagouda T. BRAT1 Mutation - A Developmental and Epileptic Encephalopathy with a Recognizable Phenotype. Ann Indian Acad Neurol. 2025;28(1):123-125. doi: 10.4103/aian.aian_550_24."
+  },
+  "028": {
+    "label": "Kamoroff S · Ann Child Neurol Soc · 2025",
+    "reference": "Kamoroff S, Abram H, Galan F. Difficult-to-Treat Epilepsy With Developmental Implications. Ann Child Neurol Soc. 2025;3(3):249-250. doi: 10.1002/cns3.70022."
+  },
+  "029": {
+    "label": "Sarnacki PF · Ann Child Neurol Soc · 2025",
+    "reference": "Sarnacki PF, Hsich G, Abrams A, Parikh S. Explosive-Onset Epilepsia Partialis Continua and Chorea. Ann Child Neurol Soc. 2025;3(1):62-63. doi: 10.1002/cns3.20106."
+  },
+  "030": {
+    "label": "Marmoy OR · Clin Neurophysiol Pract · 2019",
+    "reference": "Marmoy OR. Isolated nostril myoclonus: A novel ictal presentation in structural generalised epilepsy. Clin Neurophysiol Pract. 2019;4:76-80. doi: 10.1016/j.cnp.2019.02.003."
+  },
+  "031": {
+    "label": "Mazumder R · Ann Neurol · 2022",
+    "reference": "Mazumder R, Lagoro DK, Nariai H, Danieli A, Eliashiv D, Engel J, et al. Ictal Electroencephalographic Characteristics of Nodding Syndrome: A Comparative Case-Series from South Sudan, Tanzania, and Uganda. Ann Neurol. 2022;92(1):75-80. doi: 10.1002/ana.26377."
+  },
+  "032": {
+    "label": "Faraguna MC · Neurol Genet · 2026",
+    "reference": "Faraguna MC, Broomfield A, Gasperini S, Chien YH, Chen HA, Muschol NM, et al. Epilepsy Is Part of the CNS Phenotype in Classic Infantile Pompe Disease. Neurol Genet. 2026;12(5):e200432. doi: 10.1212/nxg.0000000000200432."
+  },
+  "033": {
+    "label": "Yin X · Heliyon · 2025",
+    "reference": "Yin X, Shi J, Mei D, Guo J, Ma T, Gao Y, et al. Spinal muscular atrophy with progressive myoclonic epilepsy: A case report from China with new ASAH1 variants. Heliyon. 2025;11(1):e41032. doi: 10.1016/j.heliyon.2024.e41032."
+  },
+  "034": {
+    "label": "Contrucci BA · J Paediatr Child Health · 2026",
+    "reference": "Contrucci BA, Bandeira HM, Angonese ST, de Almeida ML, de Oliveira RP, Tumas V, et al. GLRB-Related Hyperekplexia Presenting as Neonatal Seizure-Like Events. J Paediatr Child Health. 2026;62(8):1554-1557. doi: 10.1111/jpc.70484."
+  },
+  "035": {
+    "label": "Minerva M · Front Pediatr · 2025",
+    "reference": "Minerva M, Perilli L, Francioni A, Lotti F, Curcio MR, Grosso S. Recognizing pediatric febrile myoclonus: a video-documented case report and review of the current literature. Front Pediatr. 2025;13:1653744. doi: 10.3389/fped.2025.1653744."
+  },
+  "036": {
+    "label": "Gailson T · J Mov Disord · 2024",
+    "reference": "Gailson T, Gunasekaran PK, Saini AG, Reddy C. Tremors in Infantile Tremor Syndrome Mimicking Epilepsia Partialis Continua. J Mov Disord. 2024;17(3):351-353. doi: 10.14802/jmd.24074."
+  }
+}
+RECORDINGS=('Domiciliario','Vídeo-EEG','Otro')
+def normalize_meta(a):
+    if a.get('origen') in RECORDINGS:
+        a['tipo_grabacion']=a.pop('origen')
+    return a
+
 def metadata(c):
-    return dict(meta={r[0]:json.loads(r[1]) for r in c.execute('select * from meta')},
+    return dict(origins=ORIGINS,meta={r[0]:normalize_meta(json.loads(r[1])) for r in c.execute('select * from meta')},
        diagnoses={r['v']:dict(r) for r in c.execute('select * from diagnoses')},sources=SOURCES,
        runs=rows(c,'select * from runs order by v,model,n'),votes=rows(c,'select * from votes order by v,slot'),
        follow=[dict(r,answer=json.loads(r['answer']) if r['answer'] else None) for r in c.execute('select p,v,trial,arm,due,stamp,answer from follow order by ord')])
@@ -78,8 +230,16 @@ def admin(c,d,labels,demo):
     check(c.execute('select 1 from clips where id=?',(v,)).fetchone(),'Vídeo desconocido.')
     if op=='meta':
         a=d['info']
-        check(set(a)<=set('paciente meses duracion sexo origen inicio final cara cuerpo audio interaccion calidad'.split()),'Campo de vídeo desconocido.')
+        check(set(a)<=set('paciente meses duracion sexo origen tipo_grabacion inicio final cara cuerpo audio interaccion calidad'.split()),'Campo de vídeo desconocido.')
         check(isinstance(a,dict) and all(isinstance(z,str) and len(z)<=80 for z in a.values()),'Datos inválidos.')
+        previous=c.execute('select info from meta where v=?',(v,)).fetchone()
+        old=normalize_meta(json.loads(previous[0])) if previous else {}
+        if a.get('origen') in RECORDINGS and 'tipo_grabacion' not in a:
+            a=normalize_meta(a)
+        for key in ('origen','tipo_grabacion'):
+            if key not in a and key in old:a[key]=old[key]
+        check(not a.get('origen') or a['origen'] in ORIGINS,'Selecciona una única fuente de la lista.')
+        check(not a.get('tipo_grabacion') or a['tipo_grabacion'] in RECORDINGS,'Tipo de grabación no válido.')
         check(not a.get('paciente') or re.fullmatch('[a-zA-Z0-9_-]{1,32}',a['paciente']),'Utiliza un código de paciente sin espacios.')
         for k,m in [('meses',215),('duracion',86400)]:
             if a.get(k):check(0<=float(a[k])<=m,'Edad o duración fuera de intervalo.')
@@ -178,7 +338,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         if subset in ages:
             lo,hi=ages[subset]
             return a.get('meses') and lo<=float(a['meses'])<=hi
-        return subset in [a.get('calidad'),a.get('origen')]
+        return subset in [a.get('calidad'),a.get('tipo_grabacion')]
     vids=[v for v in vids if matches(v)]
     check(vids,'Sin vídeos para esta selección.')
     def patient(v):return md.get(v,{}).get('paciente') or ('#'+str(v))
@@ -196,7 +356,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
     refs={v:reference(a) for v,a in votes.items() if v in vids and (not strong or all('EEG' in j['evidence'] for j in a))}
     for v,r in info['diagnoses'].items():
         refs.pop(v,None)
-        if v in vids and (not strong or md.get(v,{}).get('origen')=='Vídeo-EEG'):
+        if v in vids and (not strong or md.get(v,{}).get('tipo_grabacion')=='Vídeo-EEG'):
             refs[v]=r['code']
     refs={v:z for v,z in refs.items() if istype(z)}
     hum=[]
@@ -366,7 +526,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         bytype.append(row)
     table('Acuerdo exacto por tipo adjudicado','Código|Tipo|Vídeos|Pares CC|CC|Pares IA|IA|Pares mixtos|Mixtos',bytype)
     exports={'lecturas':hum,'asignaciones':[dict(video=v,lector=H[p]) for p,v in c.execute('select p,v from tasks') if v in vids],'segunda_sesion':fl,'comparaciones':raw,'consensos':bycase,
-        'videos':[dict(video=v,**md.get(v,{}),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
+        'videos':[dict(video=v,**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
     return dict(tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)
