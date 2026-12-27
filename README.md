@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.10.3
+# Humanos vs IA · 0.10.4
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.10.3 desde 0.8.x o 0.9.0
+## Actualizar a 0.10.4 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las
@@ -64,15 +64,15 @@ Otros valores configurados y fechas de apertura ya asignadas se conservan.
 El reinicio protegido de investigadores conserva los registros de ChatGPT,
 Gemini y Claude, incluido su historial, y restablece el intervalo a 14 días.
 
-## Descriptores de IA · 0.10.3
+## Descriptores de IA · 0.10.4
 
-En Administración → Banco de vídeos, despliega el vídeo. Cada una de las cinco consultas de ChatGPT, Gemini y Claude tiene un botón Descriptores debajo de la fecha y la hora. Guarda primero los cambios pendientes de la tabla. Pulsa Descriptores, selecciona los signos y pulsa Guardar consulta. La tabla muestra los términos en el orden registrado. La ficha técnica queda reservada para los datos del vídeo. Las consultas se realizan manualmente fuera de la aplicación.
+En Administración → Banco de vídeos, despliega el vídeo. Cada una de las cinco consultas de ChatGPT, Gemini y Claude tiene un botón Descriptores debajo de la fecha. Guarda primero los cambios pendientes de la tabla. Pulsa Descriptores, selecciona los signos y pulsa Guardar consulta. La tabla muestra los términos en el orden registrado. La ficha técnica queda reservada para los datos del vídeo. Las consultas se realizan manualmente fuera de la aplicación.
 
-Registra la fecha real y la hora local de cada consulta. Usa una misma zona horaria en todo el estudio. La hora se puede dejar vacía si se desconoce. Cuando se indica, se comprueba que dos consultas del mismo modelo sobre el mismo vídeo no tengan idéntica fecha y minuto. No hay un intervalo preestablecido.
+Registra la fecha de consulta. Las horas antiguas se conservan en la base de datos. Las nuevas consultas no piden la hora. La apertura de la segunda sesión mantiene el intervalo configurado aunque la pantalla solo muestre la fecha.
 
 Con un código de clase 1 o 2, marca los términos en el orden de la respuesta. Puedes filtrar por nombre o grupo. El lado y la región corporal son opcionales. Usa Ninguno si la IA indica que no detecta signos y No valorable si así lo expresa. Pendiente identifica una transcripción incompleta. Para otras clases o un episodio no epiléptico se muestra No procede. Las correcciones quedan en el historial.
 
-La actualización añade columnas a runs al iniciar y conserva las consultas anteriores. El CSV ia incluye el estado y la lista JSON. El CSV descriptores_ia y la tabla homónima de MySQL contienen una fila por signo. La plantilla CSV admite hora en formato HH:MM, estado_descriptores y descriptores en el formato JSON de ia.csv. Se mantienen las plantillas anteriores.
+La actualización añade columnas a runs al iniciar y conserva las consultas anteriores. El CSV ia incluye el estado y la lista JSON. El CSV descriptores_ia y la tabla homónima de MySQL contienen una fila por signo. La plantilla CSV admite estado_descriptores y descriptores en el formato JSON de ia.csv. Se mantienen las plantillas anteriores.
 
 ## Versión 0.10.0
 
@@ -95,3 +95,21 @@ mysql -u usuario -p < humanos_ia_FECHA_HORA_SUFIJO.sql
 El script ejecuta CREATE DATABASE IF NOT EXISTS y USE. No borra bases previas. En la base creada, comprueba que `SELECT * FROM copia_estado` devuelva una fila y que el total de archivos coincida con lo esperado. Las tablas readings y follow conservan las respuestas JSON originales. La tabla descriptores permite consultar los signos por investigador, vídeo, modalidad, sesión y orden. Para recuperar un vídeo, concatena los valores binarios de `SELECT contenido FROM video_bloques WHERE v=1 ORDER BY bloque` sustituyendo 1 por el identificador. Usa clips.ext como extensión y compara el SHA-256 con clips.digest.
 
 La copia es para consulta y recuperación de datos en MySQL. La aplicación sigue trabajando con SQLite. Para restaurar la aplicación directamente conserva también una copia del directorio de datos con el servicio detenido.
+
+## Análisis en 0.10.4
+
+Los apartados respetan el modo estudio o prueba y la selección de vídeos. Para comparar fuentes, elige Todo o un filtro que conserve ambos grupos. El filtro adicional de vEEG restringe las referencias usadas para evaluar aciertos. La opción de remuestreo está desactivada inicialmente.
+
+### Descriptores
+
+Se empareja por el identificador original del vídeo, incluso cuando la segunda sesión lo presenta con otro código. El análisis principal compara la primera sesión y la primera consulta. Las tablas secundarias separan la segunda sesión sin ayuda, las consultas 2 a 5 y la repetibilidad de cada modelo entre sus consultas disponibles (hasta diez parejas). Las comparaciones entre modelos emparejan el mismo número de consulta. Las comparaciones entre personas incluyen cada pareja una vez por sesión. La comparación intraobservador exige el mismo investigador y vídeo.
+
+Se requieren dos listas comparables en las clases 1 o 2. Se excluyen las listas pendientes, no valorables, ausentes en versiones antiguas o solo con texto libre. Una lista humana guardada vacía se interpreta como ausencia de selección. Su significado puede diferir de una respuesta explícita de la IA de «Ninguno». El análisis compara grupo y término, sin modificadores ni texto libre. Se calcula igualdad de conjuntos, igualdad de secuencia y Jaccard (intersección dividida por unión). Los pares doblemente vacíos se cuentan en la igualdad y se excluyen de Jaccard. Se promedian los pares de cada vídeo y después los vídeos. El acuerdo positivo por término usa 2 × ambos / (2 × ambos + solo uno) sobre pares. El ZIP incluye pares_descriptores.csv cuando hay pares.
+
+### Comparación exploratoria por fuente
+
+La fuente 001 identifica los vídeos propios. El otro grupo incluye todas las demás fuentes catalogadas. Una fuente vacía queda fuera del contraste. Los datos no identifican qué grabaciones conocía el modelo. Un mayor acierto en el segundo grupo puede reflejar diferencias de dificultad, calidad, versiones, composición clínica o procedencia de la referencia.
+
+Cada vídeo con referencia válida y respuesta aporta un acierto o fallo por IA en la primera consulta. Se considera acierto la coincidencia del código exacto o de NE. IND es un fallo y las consultas ausentes se excluyen. La naturaleza agrupa los códigos epilépticos. La comparación humana promedia aciertos por vídeo y la ventaja de cada IA se calcula solo donde existen ambas valoraciones. La diferencia se expresa como otros menos propios, en puntos porcentuales. La tabla de diagnósticos comunes pondera por igual cada código presente en ambos grupos para esa IA. El resto de diferencias de composición puede persistir.
+
+El IC percentil del 95 % remuestrea pacientes con todos sus vídeos, conservando juntos los que aparecen en ambas fuentes. Se requieren al menos dos unidades por grupo y un 90 % de réplicas válidas. Con pocos pacientes los intervalos pueden ser inestables o degenerados. Completa los códigos de paciente antes de interpretar el contraste. Comprueba también las versiones, la cobertura de respuestas, los no valorables y los resultados de las cinco consultas completas. El Jaccard humano–IA indica acuerdo, sin asumir que el humano sea la referencia. El ZIP incluye comparacion_fuentes.csv cuando hay primeras consultas.

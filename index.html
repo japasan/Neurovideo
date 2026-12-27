@@ -61,9 +61,10 @@ button.resetStudy:hover{background:#911b27}button.resetStudy:disabled{opacity:.6
 .matrix .descriptorRow button{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;width:100%;margin:0;white-space:normal;padding:8px 10px;color:#07695e;background:white;border:1px solid #99c9c1}
 .matrix .descriptorRow button:hover{background:#dff4ef}
 .matrix .descriptorRow small{display:block;text-align:left;overflow-wrap:anywhere;margin-top:6px;line-height:1.45}
+.analysisGroup h2{color:#11665f;margin-bottom:8px}.analysisGroup p{max-width:100ch;line-height:1.55}.analysisGroup .studyBlock summary{font-weight:700}.analysisGroup .scroll{overflow:auto;max-height:62vh}.analysisGroup thead th{position:sticky;top:0;z-index:1}.analysisGroup td{font-variant-numeric:tabular-nums}
 </style>
-<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.10.3</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
-<main id=main></main><footer>Versión 0.10.3</footer>
+<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.10.4</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
+<main id=main></main><footer>Versión 0.10.4</footer>
 <dialog id=aiDialog></dialog><dialog id=modal><div id=body></div><p id=err role=alert></p></dialog><div role=status hidden id=toast></div>
 <script>
 const $=id=>document.getElementById(id),esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
@@ -215,7 +216,7 @@ async function upload(files,code,source){
 function preview(v){modal('<h2>'+id(v)+'</h2><video controls src="/video/'+v+'"></video>'+cancel)}
 function cases(){
  if(admin)return title('Casos clínicos','Las lecturas se realizan desde un perfil de investigador.')+'<article class=empty><h2>Elige quién va a valorar los vídeos</h2><p>En Administración puedes iniciar una prueba o registrar lecturas del estudio.</p>'+button('Ir a Administración','go(3)','primary')+'</article>'
- if(data.stage==='waiting')return title('Primera sesión completada',personName(me()))+'<article><h2>La segunda sesión se abrirá el '+localDate(data.opens)+'</h2><p>Hora local de este dispositivo. Puedes cerrar la sesión y volver en esa fecha. Si dejas esta página abierta, se actualizará automáticamente mientras siga vigente tu acceso.</p>'+button('Actualizar','go(0)')+'</article>'
+ if(data.stage==='waiting')return title('Primera sesión completada',personName(me()))+'<article><h2>La segunda sesión se abrirá el '+localDate(data.opens)+'</h2><p>Puedes cerrar la sesión y volver en esa fecha. Si dejas esta página abierta, se actualizará automáticamente mientras siga vigente tu acceso.</p>'+button('Actualizar','go(0)')+'</article>'
  if(data.stage==='done')return title('Estudio completado',personName(me()))+'<article><h2>Has completado las dos sesiones</h2><p>Se han guardado todas tus respuestas.</p></article>'
  if(caseId){window.currentCase={catalog:data.catalog,hints:myTasks(pid).find(x=>x.v==caseId)?.hints,labels:data.labels,types:Object.fromEntries(Object.entries(data.labels).filter(([k])=>!['IND','NE'].includes(k))),p:pid,id:caseId,trial,video:id(caseId),lector:id(pid,'I')};return title('Caso '+id(caseId),personName(me()),button('Volver a la lista','go(0)'))+'<iframe title="Test de clasificación" src="/test"></iframe>'}
  let tasks=myTasks(pid)

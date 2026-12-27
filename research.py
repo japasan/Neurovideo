@@ -27,10 +27,7 @@ def validate_signs(a,ai=False):
 
 def ai_fields(c,key,z,d,prev,day):
     old=prev or {}
-    hour=d.get('hora',old.get('hora') or '')
-    check(isinstance(hour,str) and (not hour or (day and re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',hour))),'Revisa la fecha y hora de consulta.')
-    if hour:
-        check(not c.execute('select 1 from runs where v=? and model=? and n<>? and day=? and hora=?',(*key,day,hour)).fetchone(),'Ya existe otra consulta de esa IA para este vídeo en el mismo minuto.')
+    hour=old.get('hora')  # Conservar registros históricos sin solicitar la hora.
     eligible=z.startswith(('1','2'))
     status=d.get('estado_descriptores',old.get('estado_descriptores') or 'Pendiente')
     signs=d.get('descriptores',json.loads(old.get('descriptores') or '[]'))
@@ -262,7 +259,6 @@ def admin(c,d,labels,demo):
                 entry=dict(op='run',v=int(a['video'].upper().lstrip('V')),model=a['modelo'],n=int(a['ejecucion']),
                  code=a['codigo'],version=a['version'],seguridad_codigo=int(conf) if conf and conf.upper()!='NV' else None,confianza_tipo_no_valorable=conf.upper()=='NV',seguridad_epilepsia=int(nature) if nature else None,day=a['fecha'],
                  input=a['entrada'],prompt=a['instrucciones'],settings=a['ajustes'])
-                entry['hora']=a.get('hora','')
                 if a.get('descriptores'):entry['descriptores']=json.loads(a['descriptores'])
                 if a.get('estado_descriptores'):entry['estado_descriptores']=a['estado_descriptores']
                 elif entry.get('descriptores'):entry['estado_descriptores']='Registrados'
@@ -404,6 +400,7 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         refs.pop(v,None)
         if v in vids and (not strong or md.get(v,{}).get('tipo_grabacion')=='vEEG'):
             refs[v]=r['code']
+    diagnostic={v:z for v,z in refs.items() if istype(z) or z=='NE'}
     refs={v:z for v,z in refs.items() if istype(z)}
     hum=[]
     for r in select:
@@ -575,11 +572,15 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         'videos':[dict(video=v,**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
-    exports['descriptores_ia']=[dict(video=r['v'],modelo=r['model'],consulta=r['n'],fecha=r['day'],hora=r['hora'],orden=j,**x)
+    exports['descriptores_ia']=[dict(video=r['v'],modelo=r['model'],consulta=r['n'],fecha=r['day'],orden=j,**x)
         for r in exports['ia'] for j,x in enumerate(json.loads(r['descriptores'] or '[]'),1)]
     exports['descriptores']=[dict(video=r['video'],lector=r.get('lector_sesion') or r['lector'],sesion=i,orden=j,**sign)
         for i,records in enumerate((hum,fl),1) for r in records for j,sign in enumerate(r.get('descriptores',[]),1)]
-    return dict(tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)
+    for record in exports['ia']:record.pop('hora',None)
+    base=list(tables)
+    sections=extended(vids,md,diagnostic,patient,B,select,follow,info['runs'],table,tables,exports)
+    sections.append(dict(title='Clasificación y reproducibilidad',note='Resultados de las valoraciones y de los códigos ILAE.',tables=base))
+    return dict(sections=sections,tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)
 def archive(result,options):
     import csv,io,zipfile
     b=io.BytesIO()
@@ -592,6 +593,7 @@ def archive(result,options):
             w.writerow([safe(k) for k in head]);w.writerows([[safe(x) for x in row] for row in items])
             z.writestr(name+'.csv',f.getvalue().encode('utf-8-sig'))
         index=[dump(options)]
+        for group in result.get('sections',[]):index.extend([group['title'],group['note'],''])
         for i,t in enumerate(result['tables'],1):
             save('tabla_%02d'%i,t['head'],t['body']);index.append('%02d. '%i+t['name'])
         for name,records in result['exports'].items():
@@ -600,3 +602,174 @@ def archive(result,options):
                 save(name,head,[[r.get(k) for k in head] for r in records])
         z.writestr('Indice.txt','\n'.join(index).encode('utf-8-sig'))
     return b.getvalue()
+
+def extended(vids,md,refs,patient,B,select,follow,runs,table,tables,exports):
+    """Una unidad por vídeo en los resúmenes. Se mantienen los pares para auditoría."""
+    from collections import defaultdict, Counter
+    from itertools import combinations, product
+    start=len(tables)
+    chosen=set(vids)
+    source={v:md.get(v,{}).get('origen') for v in vids}
+    origin={v:('Propios' if k=='001' else 'Otras fuentes' if k in ORIGINS else 'Sin fuente') for v,k in source.items()}
+    sides=['Propios','Otras fuentes']
+    readers=defaultdict(dict);models=defaultdict(dict)
+    signs={};coverage=defaultdict(Counter)
+    def register(key,group,code,items,valid):
+        if not code or code[0] not in '12':return
+        counts=coverage[group]
+        counts['aplicables']+=1
+        if not valid or not isinstance(items,list):return
+        seq=tuple((d['grupo'],d['nombre']) for d in items if d['grupo']!='Otros')
+        if items and not seq:return
+        counts['validos']+=1
+        counts['vacios']+=not seq
+        signs[key]=(frozenset(seq),seq)
+    for session,records in enumerate((select,follow),1):
+        for r in records:
+            v=r['v']
+            if v not in chosen or not r['answer'] or (session==2 and r['arm']!='Repetición'):continue
+            a=json.loads(r['answer']);h='I%04d'%r['p'];z=code(a)
+            if not z:continue
+            readers[v,session][h]=z
+            register((v,h,session),'Humanos · '+str(session)+'ª',z,a.get('descriptores'),True)
+    versions=defaultdict(set)
+    for r in runs:
+        v,m,n=r['v'],r['model'],r['n']
+        if v not in chosen or m not in MODELS or not r['code']:continue
+        models[v,n][m]=r['code']
+        if n==1:versions[m,origin[v]].add(r['version'] or 'Sin versión')
+        register((v,m,n),m,r['code'],json.loads(r['descriptores'] or '[]'),r['estado_descriptores'] in ('Registrados','Ninguno'))
+
+    groups=['IA–IA · consulta 1','Humano–IA · sesión 1 y consulta 1','Entre humanos · sesión 1',
+            'Mismo investigador · sesiones 1 y 2','Entre humanos · sesión 2','Humano–IA · sesión 2 y consulta 1',
+            'IA–IA · consultas 2 a 5 del mismo número','Misma IA · consultas 1 a 5','Humano–IA · sesión 1 y consultas 2 a 5','Humano–IA · sesión 2 y consultas 2 a 5']
+    totals={g:[] for g in groups};pairs=defaultdict(list);terms=defaultdict(Counter)
+    raw=[];similarity=defaultdict(list)
+    def compare(i,v,l,r):
+        g=groups[i]
+        a=signs.get((v,*l));b=signs.get((v,*r))
+        if a is None or b is None:return
+        x,y=a[0],b[0];union=x|y;shared=x&y
+        jac=len(shared)/len(union) if union else None
+        row=(v,x==y,jac,a[1]==b[1])
+        totals[g].append(row);pairs[g,l[0],r[0]].append(row)
+        if i==1 and jac is not None:similarity[v,r[0]].append(jac)
+        for k in union:terms[g,k]['ambos' if k in shared else 'uno']+=1
+        raw.append(dict(video=v,grupo=g,lector_a=l[0],pase_a=l[1],lector_b=r[0],pase_b=r[1],
+                        comunes=len(shared),union=len(union),exacta=int(x==y),secuencia=int(a[1]==b[1]),jaccard=jac))
+    for v in vids:
+        for s in (1,2):
+            people=sorted(readers[v,s])
+            for h,k in combinations(people,2):compare(2 if s==1 else 4,v,(h,s),(k,s))
+            for h,m in product(people,MODELS):
+                compare(1 if s==1 else 5,v,(h,s),(m,1))
+                for n in range(2,6):compare(7+s,v,(h,s),(m,n))
+        for h in sorted(readers[v,1]):compare(3,v,(h,1),(h,2))
+        for n in range(1,6):
+            for m,k in combinations(MODELS,2):compare(0 if n==1 else 6,v,(m,n),(k,n))
+        for m in MODELS:
+            for j,k in combinations(range(1,6),2):compare(7,v,(m,j),(m,k))
+    def summarize(rows):
+        by=defaultdict(list)
+        for row in rows:by[row[0]].append(row)
+        def metric(i):return pct(avg(avg(r[i] for r in vv) for vv in by.values()))
+        return [len(by),len(rows),sum(r[2] is None for r in rows),metric(1),metric(3),sum(any(r[2]!=None for r in vv) for vv in by.values()),metric(2)]
+    head='Vídeos|Pares|Ambos vacíos|Conjunto idéntico|Mismo orden|Vídeos con signos|Jaccard'
+    table('Concordancia de descriptores por comparación','Comparación|'+head,[[g]+summarize(rows) for g,rows in totals.items()])
+    table('Resultados por pareja o evaluador','Comparación|A|B|'+head,[[g,l,r]+summarize(rows) for (g,l,r),rows in sorted(pairs.items())])
+    table('Acuerdo positivo por descriptor','Comparación|Grupo|Descriptor|Ambos|Solo uno|Acuerdo positivo',
+          [[g,k[0],k[1],c['ambos'],c['uno'],pct(2*c['ambos']/(2*c['ambos']+c['uno']))] for (g,k),c in sorted(terms.items())])
+    table('Disponibilidad de descriptores','Evaluador|Clases 1 y 2|Evaluables|Ninguno|Sin datos comparables',
+          [[k,c['aplicables'],c['validos'],c['vacios'],c['aplicables']-c['validos']] for k,c in sorted(coverage.items())])
+    exports['pares_descriptores']=raw
+    sections=[dict(title='Descriptores · concordancia y repetición',tables=tables[start:],note=(
+        'Cada vídeo pesa lo mismo. Se comparan términos de la tabla 2, sin lateralidad, región ni texto libre. '
+        'Jaccard mide el porcentaje de términos compartidos sobre el total de términos distintos. Dos listas vacías cuentan como coincidencia exacta y se excluyen de Jaccard. '
+        'Las respuestas pendientes, no valorables, no aplicables y las segundas lecturas asistidas quedan fuera. El acuerdo positivo por término se calcula sobre pares.'))]
+    start=len(tables)
+    def pp(d):return '—' if d is None else ('%+.1f'%(100*d)).replace('.',',')+' pp'
+    def contrast(values,interval=False):
+        clusters=defaultdict(lambda:[0.,0,0.,0])
+        for v,x in values.items():
+            if x is None or origin[v] not in sides:continue
+            row=clusters[patient(v)];i=2*sides.index(origin[v])
+            row[i]+=x;row[i+1]+=1
+        counts=[sum(r[i+1] for r in clusters.values()) for i in (0,2)]
+        means=[sum(r[2*j] for r in clusters.values())/n if n else None for j,n in enumerate(counts)]
+        units=[sum(r[i]>0 for r in clusters.values()) for i in (1,3)]
+        gap=means[1]-means[0] if all(counts) else None
+        ci='—'
+        if interval and B and min(units)>=2:
+            rng=random.Random(3104);draws=[];pool=list(clusters.values())
+            for _ in range(B):
+                a=b=c=d=0
+                for x,n,y,k in rng.choices(pool,k=len(pool)):
+                    a+=x;b+=n;c+=y;d+=k
+                if b and d:draws.append(c/d-a/b)
+            if len(draws)>=.9*B:
+                draws.sort()
+                ci=' a '.join(pp(draws[int(q*(len(draws)-1))]) for q in (.025,.975))
+        return [counts[0],units[0],pct(means[0]),counts[1],units[1],pct(means[1]),pp(gap)]+([ci] if interval else [])
+    ch='N propios|Pac. propios|Propios|N otros|Pac. otros|Otros|Δ otros − propios'
+    main=[];secondary=[];mix=[];strata=[];audit=[];human={};paired_results=[]
+    for v in vids:
+        z=refs.get(v)
+        if z:human[v]=avg(k==z for k in readers[v,1].values())
+    for m in MODELS:
+        exact={};nature={};miss={};paired={};stability={};five={};jac={};bycode=defaultdict(dict)
+        for v in vids:
+            k=models[v,1].get(m);z=refs.get(v)
+            if not k:continue
+            miss[v]=k=='IND'
+            jac[v]=avg(similarity[v,m])
+            predictions=[models[v,n].get(m) for n in range(1,6)]
+            if all(predictions):stability[v]=len(set(predictions))==1
+            if z:
+                exact[v]=k==z
+                nature[v]=k!='IND' and (z=='NE')==(k=='NE')
+                if human[v] is not None:paired[v]=exact[v]-human[v]
+                if all(predictions):five[v]=avg(x==z for x in predictions)
+                bycode[z][v]=exact[v]
+            audit.append(dict(video=v,fuente=source[v],grupo=origin[v],modelo=m,referencia=z,respuesta=k,
+                acierto=exact.get(v),media_humana=human.get(v),ventaja_ia=paired.get(v),jaccard_humano_ia=jac[v],cinco_iguales=stability.get(v)))
+        main.append([m]+contrast(exact,True))
+        adj=contrast(paired,True)
+        for j in (2,5):
+            if adj[j]!='—':adj[j]=adj[j].replace(' %',' pp')
+        paired_results.append([m]+adj)
+        for title,values in [('Naturaleza correcta',nature),('No valorable',miss),('Acierto medio de las 5 consultas completas',five),
+                             ('Cinco respuestas idénticas',stability),('Jaccard humano–IA',jac)]:
+            secondary.append([m,title]+contrast(values))
+        matched=[]
+        for z,vals in sorted(bycode.items()):
+            stats=contrast(vals)
+            strata.append([m,z]+stats)
+            if stats[0] and stats[3]:
+                matched.append(tuple(avg(x for v,x in vals.items() if origin[v]==side) for side in sides))
+        left=avg(x for x,y in matched);right=avg(y for x,y in matched)
+        mix.append([m,len(matched),pct(left),pct(right),pp(right-left if matched else None)])
+    main.append(['Humanos · media por vídeo']+contrast(human,True))
+    table('Acierto frente a la referencia · primera valoración','Evaluador|'+ch+'|IC 95 % de Δ',main)
+    table('Ventaja de la IA sobre la media humana en los mismos vídeos','IA|'+ch+'|IC 95 % de Δ',paired_results)
+    table('Diferencias de rendimiento, repetición y concordancia','IA|Indicador|'+ch,secondary)
+    table('Comparación con igual peso para cada diagnóstico común','IA|Códigos comunes|Propios|Otros|Δ otros − propios',mix)
+    table('Resultados por código de referencia','IA|Referencia|'+ch,strata)
+    profile=[];versions_table=[]
+    for group in sides+['Sin fuente']:
+        subset=[v for v in vids if origin[v]==group]
+        profile.append([group,len(subset),len({patient(v) for v in subset}),sum(v in refs for v in subset),
+                        sum(refs.get(v)=='NE' for v in subset),sum(md.get(v,{}).get('tipo_grabacion')=='vEEG' for v in subset),
+                        sum(md.get(v,{}).get('calidad')=='Buena' for v in subset)]+[sum(m in models[v,1] for v in subset) for m in MODELS])
+        for m in MODELS:versions_table.append([m,group,', '.join(sorted(versions[m,group])) or '—'])
+    table('Composición y cobertura de los grupos','Grupo|Vídeos|Pacientes|Con referencia|No epilépticos de referencia|vEEG|Calidad buena|'+'|'.join(MODELS),profile)
+    table('Versiones en la primera consulta','IA|Grupo|Versiones registradas',versions_table)
+    exports['comparacion_fuentes']=audit
+    unknown=profile[2][1]
+    note=('Fuente 001 frente a las demás fuentes conocidas. Vídeos sin fuente excluidos del contraste · %d. '%unknown+
+          'Δ positivo indica un valor mayor en otras fuentes, en puntos porcentuales. Se compara el código exacto o NE. Las respuestas IND cuentan como fallos y las ausentes se excluyen. '
+          'La ventaja resta a cada acierto de la IA la media humana del mismo vídeo. Para ver los IC del 95 %, elige réplicas por paciente. Cada vídeo sin identificador se trata como un paciente distinto. '
+          'Una diferencia puede reflejar la mezcla de diagnósticos, la calidad, la versión o la referencia. La procedencia no demuestra exposición durante el entrenamiento.')
+    if not all(row[1] for row in profile[:2]):note+=' Faltan vídeos de uno o ambos grupos. Revisa las fuentes y el filtro de vídeos.'
+    elif min(row[2] for row in profile[:2])<2:note+=' Hay un solo paciente en algún grupo. El efecto del paciente puede confundirse con el de la fuente.'
+    sections.append(dict(title='Posible sesgo por fuente · vídeos propios frente a otros',tables=tables[start:],note=note))
+    return sections

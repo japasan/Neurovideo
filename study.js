@@ -58,7 +58,7 @@ function models(v,i,n){
  const list=Object.entries(cat.grupos).flatMap(([grupo,items])=>items.map(nombre=>({grupo,nombre})))
  const chosen=aiSigns(r)
  dlg.innerHTML='<h2>'+id(v)+' · '+model+' · Consulta '+n+' de 5</h2><form id=aiForm><div class=grid>'+
- inputField('day','Fecha de consulta',r?.day,'type=date required')+inputField('hora','Hora local de consulta',r?.hora,'type=time')+
+ inputField('day','Fecha de consulta',r?.day,'type=date required')+
  inputField('version','Versión del modelo',r?.version,'maxlength=120')+selectField('code','Respuesta y código ILAE',codes(),r?.code,true)+
  selectField('se','Seguridad epilepsia (1–10)',Array.from({length:10},(_,i)=>i+1),r?.seguridad_epilepsia)+
  selectField('sc','Seguridad código (0–5)',[0,1,2,3,4,5,'NV'],r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)+'</div>'+
@@ -113,7 +113,7 @@ function models(v,i,n){
   if(busy)return
   const k=q.code.value,eligible=/^[12]/.test(k),sc=q.sc.value
   if(!eligible&&chosen.length&&!confirm('El nuevo código no admite estos descriptores. ¿Quitarlos de la consulta?'))return
-  const payload={op:'run',model,v,n,original:r,code:k,day:q.day.value,hora:q.hora.value,version:q.version.value.trim(),
+  const payload={op:'run',model,v,n,original:r,code:k,day:q.day.value,version:q.version.value.trim(),
    seguridad_epilepsia:q.se.disabled?null:+q.se.value,seguridad_codigo:q.sc.disabled||sc==='NV'?null:+sc,confianza_tipo_no_valorable:!q.sc.disabled&&sc==='NV',
    estado_descriptores:eligible?q.estado.value:k==='IND'?'No valorable':'No procede',descriptores:eligible?chosen:[]}
   busy=true
@@ -154,7 +154,7 @@ function sessionProgress(p,t=0){
  return [first,second].map(n=>'<td><b>'+n+' / '+total+'</b><br><small>'+(total-n)+' pendientes</small></td>').join('')
 }
 function localDate(value){
- return new Date(value.replace(' ','T')+'Z').toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'medium'})
+ return new Date(value.replace(' ','T')+'Z').toLocaleString('es-ES',{dateStyle:'medium'})
 }
 function readerStage(p){
  const x=data.stages[p.id]
@@ -163,7 +163,7 @@ function readerStage(p){
 function sessionPanel(){
  const people=active().map(p=>data.stages[p.id].stage)
  return '<article><div class=line><h2>Segunda sesión automática</h2>'+button('Actualizar progreso','go(3)')+'</div><p>El plazo comienza cuando cada investigador cierra el último caso de la primera sesión, incluidos los excluidos. En pruebas, el acceso es inmediato.</p>'+
- '<form class=actions onsubmit="saveInterval(event)"><label>Espera en días <input name=days style="width:95px" type=number min=0 max=365 step=1 required value="'+data.days+'"></label><button class=primary>Guardar intervalo</button></form><p><small>El cambio se aplica a quienes aún no han terminado la primera sesión. Las fechas ya asignadas se conservan. Horas locales del dispositivo.</small></p><div class=actions>'+
+ '<form class=actions onsubmit="saveInterval(event)"><label>Espera en días <input name=days style="width:95px" type=number min=0 max=365 step=1 required value="'+data.days+'"></label><button class=primary>Guardar intervalo</button></form><p><small>El cambio se aplica a quienes aún no han terminado la primera sesión. Las fechas ya asignadas se conservan.</small></p><div class=actions>'+
  ['Primera sesión','En espera','Segunda sesión','Completado'].map((name,i)=>'<span class=badge>'+name+' · '+people.filter(x=>x===['first','waiting','second','done'][i]).length+'</span>').join('')+'</div></article>'
 }
 async function saveInterval(e){
@@ -197,7 +197,7 @@ function humanResult(answer){
 function aiResult(run){
  const k=run?.code
  const x=researchResult(k?{naturaleza:['NE','IND'].includes(k)?k:'E',codigo_ilae:k}:null)
- const when=[run?.day,run?.hora].filter(Boolean).join(' · ')
+ const when=run?.day
  return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+(when?'<small>'+esc(when)+'</small>':'')+'</td>'+reportSigns(aiSigns(run),run?signState(run):'—')
 }
 function researchBank(t){
@@ -224,7 +224,7 @@ function researchPage(){
  '<article><div class=line><h2>Banco de vídeos</h2>'+button('Actualizar resultados','go(4)')+'</div>'+researchBank(t)+'</article>'
 }
 function analysisPage(){
- return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
+ return title('Análisis del estudio','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
  '<article><div class=actions><label>Vídeos<select onchange="subset=this.value;calculate()">'+['Todo','Vídeo','vEEG','Buena','Aceptable','Deficiente','inicio=Sí','inicio=No','audio=Sí','audio=No','cara=Completa','cara=Parcial','interaccion=Sí','interaccion=No','0–23 meses','2–5 años','6–11 años','12–17 años'].map(x=>opt(x,x,subset)).join('')+'<optgroup label="Fuente">'+originOptions().map(([k,t])=>opt('origen='+k,t,subset)).join('')+'</optgroup></select></label>'+
  '<label>IC por paciente<select onchange="reps=+this.value;calculate()">'+[0,500,2000,5000].map(n=>opt(n,n?n+' réplicas':'Sin remuestreo',reps)).join('')+'</select></label>'+
  '<label><input type=checkbox '+(strong?'checked':'')+' onchange="strong=this.checked;calculate()"> Exigir vEEG en la ficha o en todos los dictámenes antiguos</label>'+button('Exportar análisis ZIP','exportStudy()','primary')+'</div>'+
@@ -240,12 +240,12 @@ async function calculate(){
  const [v,h,r,p,missing]=report.summary
  node.innerHTML='<div class=stats>'+stat(v,'Vídeos')+stat(h,'Clínicos con lecturas')+stat(r,'Referencias ILAE')+stat(p,'Unidades de remuestreo')+'</div>'+
  (missing?'<div class=trial>'+missing+' vídeos sin código de paciente. Cada uno se considera independiente. Completa las fichas antes de estimar los intervalos.</div>':'')+
- '<p class=sideline>Las comparaciones de exactitud requieren referencia adjudicada. La selección de vEEG solo afecta a ese análisis. Las estimaciones por subgrupo son exploratorias.</p>'+
- report.tables.map((x,i)=>{
+ '<p class=sideline>El filtro de vEEG limita las referencias diagnósticas. Los análisis por fuente son exploratorios.</p>'+
+ report.sections.map(group=>'<article class=analysisGroup><h2>'+esc(group.title)+'</h2><p>'+esc(group.note)+'</p>'+group.tables.map((x,i)=>{
  const heat=x.name.startsWith('Matriz'),max=heat?Math.max(1,...x.body.flatMap(row=>row.slice(1))):1
  const tr=x.body.map(row=>'<tr>'+row.map((v,j)=>heat&&j?'<td class=heat style="background:rgba(0,142,134,'+(0.04+0.55*Math.sqrt(v/max))+')">'+esc(v)+'</td>':'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')
- return '<details class=studyBlock '+(i<2?'open':'')+'><summary>'+esc(x.name)+'</summary>'+table(x.head.map(esc).join('|'),tr,'No hay suficientes datos para esta selección.')+'</details>'
- }).join('')
+ return '<details class=studyBlock '+(i===0?'open':'')+'><summary>'+esc(x.name)+'</summary>'+table(x.head.map(esc).join('|'),tr,'No hay suficientes datos para esta selección.')+'</details>'
+ }).join('')+'</article>').join('')
  }catch(e){node.innerHTML='<article>'+esc(e.message)+'</article>'}
 }
 async function exportStudy(){
@@ -256,8 +256,8 @@ async function exportStudy(){
  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='ILAE_'+(selectedMode()?'pruebas':'estudio')+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function templateCSV(){
- const lines=['video;modelo;ejecucion;codigo;seguridad_epilepsia;seguridad_codigo;version;fecha;entrada;instrucciones;ajustes;hora;estado_descriptores;descriptores']
- for(const c of data.clips)for(const m of systems)for(let n=1;n<=5;n++)if(!runAt(c.id,m,n))lines.push([id(c.id),m,n,...Array(11).fill('')].join(';'))
+ const lines=['video;modelo;ejecucion;codigo;seguridad_epilepsia;seguridad_codigo;version;fecha;entrada;instrucciones;ajustes;estado_descriptores;descriptores']
+ for(const c of data.clips)for(const m of systems)for(let n=1;n<=5;n++)if(!runAt(c.id,m,n))lines.push([id(c.id),m,n,...Array(10).fill('')].join(';'))
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='Plantilla_IA.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 async function batchAI(el){
@@ -346,13 +346,13 @@ function confirmRemoval(v){
 }
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
- return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión, la fecha y la hora de cada consulta debajo de sus puntuaciones. Pulsa Descriptores para registrar la respuesta de cada consulta.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
+ return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones. Pulsa Descriptores para registrar la respuesta de cada consulta.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
  data.clips.map(c=>foldClip(c,'admin')+'<div class="line videoTitle"><div style="flex:1;min-width:190px;overflow-wrap:anywhere"><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=3>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr><tr class=descriptorRow>'+systems.map((m,i)=>descriptorCell(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
  const key=v+'_'+i+'_'+n,r=runAt(v,systems[i],n)
- const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label>'+(suffix==='x'?'<label>Hora local<input type=time id="r'+key+'h" value="'+esc(r?.hora||'')+'" oninput="gridEdit(\''+key+'\',\'h\')"></label>':'')+'</td>'
+ const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label>'+'</td>'
  return field('x','Versión','text',r?.version)+field('y','Fecha de consulta','date',r?.day)
 }
 function cells(v,i,n){
@@ -360,7 +360,7 @@ function cells(v,i,n){
  const pick=(j,title,opts,value)=>'<td><select id="r'+key+j+'" aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" onchange="gridEdit(\''+key+'\',\''+j+'\')" '+(j==='a'&&nature==='IND'||['c','d'].includes(j)&&['NE','IND'].includes(nature)?'disabled':'')+'>'+opt('','—',value)+(j==='c'?groupedCodes(opts,value):opts.map(([x,t])=>opt(x,t,value)).join(''))+'</select></td>'
  return pick('b','Crisis',[['E','Sí'],['NE','No'],['IND','NV']],nature)+pick('a','Seguridad epilepsia',Array.from({length:10},(_,i)=>[i+1,i+1]),r?.seguridad_epilepsia)+pick('c','Código',codes().filter(a=>!['IND','NE'].includes(a[0])),nature==='E'?k:'')+pick('d','Seguridad código',[0,1,2,3,4,5,'NV'].map(x=>[x,x]),r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)
 }
-function picks(key){return [...'bacdxyh'].map(j=>$('r'+key+j))}
+function picks(key){return [...'bacdxy'].map(j=>$('r'+key+j))}
 function gridEdit(key,j){
  let [b,a,c,d]=picks(key)
  if(j==='b'){
@@ -379,15 +379,14 @@ async function saveGrid(){
  let items=[],clear=false
  for(const key of dirty){
   let [v,i,n]=key.split('_').map(Number),model=systems[i],original=runAt(v,model,n)
-  let [b,a,c,d,version,day,hora]=picks(key).map(x=>x.value.trim())
-  if(!picks(key)[6].checkValidity()||hora&&!day)return notify('Revisa la fecha y hora de '+id(v)+' · '+model+' · '+n)
+  let [b,a,c,d,version,day]=picks(key).map(x=>x.value.trim())
   if(!picks(key)[5].checkValidity()){picks(key)[5].reportValidity();return}
-  if(!b&&!original&&(version||day||hora)){picks(key)[0].focus();return notify('Selecciona la naturaleza del episodio para guardar la determinación.')}
+  if(!b&&!original&&(version||day)){picks(key)[0].focus();return notify('Selecciona la naturaleza del episodio para guardar la determinación.')}
   if(!b&&!a&&!c&&!d){if(original){clear=true;items.push({v,model,n,original,clear:true,code:''})}continue}
   if(!b||b!=='IND'&&!a||b==='E'&&(!c||!d)||a&&((b==='E')!=(+a>=6))){
    picks(key)[0].focus();return notify('Completa '+id(v)+' · '+model+' · '+n+'. Sí requiere 6–10 y código. No requiere 1–5.')
   }
-  items.push({v,model,n,original,version,day,hora,code:b==='E'?c:b,seguridad_epilepsia:a?+a:null,seguridad_codigo:d&&d!=='NV'?+d:null,confianza_tipo_no_valorable:d==='NV'})
+  items.push({v,model,n,original,version,day,code:b==='E'?c:b,seguridad_epilepsia:a?+a:null,seguridad_codigo:d&&d!=='NV'?+d:null,confianza_tipo_no_valorable:d==='NV'})
  }
  if(clear&&!confirm('¿Borrar las determinaciones que has vaciado?'))return
  busy=true
