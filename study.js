@@ -31,32 +31,105 @@ function metaForm(v){
  const a=data.meta[v]||{},yn=['Sí','No','No valorable']
  const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Vídeo','vEEG']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','¿Reactivo a estímulos durante la crisis?',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
  modal('<h2>Ficha técnica · '+id(v)+'</h2><video controls preload="metadata" style="max-height:24vh" onloadedmetadata="if(Number.isFinite(this.duration))$(\'lengthSec\').value=this.duration.toFixed(2)" src="/video/'+v+'"></video><p class=compact>Repite el mismo código seudónimo para los vídeos de un mismo paciente. Evita nombres, iniciales y números de historia.</p><form onsubmit="applyChange({op:\'meta\',v:'+v+',info:fields(event)})"><div class=grid>'+
- inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>'+submits('Guardar ficha'))
+ inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>' +submits('Guardar ficha')+'<div id=aiPanelHost>'+runPanel(v)+'</div>')
  const source=$('body').querySelector('select[name=origen]')
  const update=()=>{$('originCitation').textContent=data.origins[source.value]?.reference||'Selecciona una única fuente del vídeo.'}
  source.onchange=update
  update()
 }
 function runAt(v,m,n){return data.runs.find(a=>a.v===v&&a.model===m&&a.n===n)}
-function models(v,m=0,n=1){
- const model=systems[m],r=runAt(v,model,n),previous=runAt(v,model,n-1)||data.runs.filter(a=>a.model===model&&a.prompt).at(-1)||{}
- const source=r||previous
- const instructions='Valora este episodio de manera independiente. Indica si es epiléptico (E), no epiléptico (NE) o indeterminado (IND). Puntúa la naturaleza epiléptica de 1 a 10 (1–5 no, 6–10 sí). Si la naturaleza no es valorable marca IND sin puntuaciones. Si únicamente la confianza en el tipo no es valorable, conserva el código elegido y escribe NV en seguridad del código. Solo si es E, elige un único código ILAE 2025 y expresa la confianza en el código de 0 a 5. No inventes datos clínicos. Opciones: '+codes().map(a=>a[1]).join(' / ')
- const body='<h2>Valoraciones de IA · '+id(v)+'</h2><div class=runTabs>'+systems.map((s,i)=>button(s+' · '+data.runs.filter(a=>a.v===v&&a.model===s).length+'/5','models('+v+','+i+',1)',m===i?'on':'')).join('')+'</div><div class=runTabs>'+[1,2,3,4,5].map(i=>button('Ejecución '+i+(runAt(v,model,i)?' ✓':''),'models('+v+','+m+','+i+')',i===n?'on':'')).join('')+'</div>'+
- '<p class=sideline>Usa una conversación independiente por ejecución. Se compara la primera respuesta. Las demás miden reproducibilidad. Registro manual sin envío de archivos.</p>'+
- '<form id=runForm><div class=grid>'+selectField('code','Respuesta',codes(),r?.code,true)+inputField('seguridad_epilepsia','Seguridad epilepsia (1–10)',r?.seguridad_epilepsia,'type=number min=1 max=10')+selectField('seguridad_codigo','Seguridad código (0–5)',[0,1,2,3,4,5,'NV'].map(x=>[x,x==='NV'?'NV · Información visual insuficiente':x]),r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)+
- inputField('version','Versión exacta del modelo',source.version,'maxlength=120 required')+inputField('day','Fecha de consulta',r?.day||new Date().toISOString().slice(0,10),'type=date required')+
- selectField('input','Información recibida',['Vídeo con audio','Vídeo sin audio','Fotogramas','Fotogramas y transcripción','Otro'],source.input,true)+inputField('settings','Configuración y procesamiento',source.settings||'Predeterminada','maxlength=500 required')+'</div>'+
- '<label>Instrucciones enviadas al modelo<textarea name=prompt rows=4 maxlength=8000 required>'+esc(source.prompt||instructions)+'</textarea></label><small>Revisa las instrucciones y los ajustes sugeridos antes de guardar. Cambiar de pestaña descarta los cambios pendientes.</small>'+
- (r?'<label><input type=checkbox name=confirm required> Confirmo la corrección. Se conservará la versión anterior en el historial.</label>':'')+submits(r?'Guardar corrección':'Guardar ejecución')
- if($('modal').open){$('body').innerHTML=body;$('err').textContent=''}else modal(body)
- const f=$('runForm')
- function syncRun(){const q=['NE','IND'].includes(f.elements.code.value);f.elements.seguridad_codigo.disabled=q;f.elements.seguridad_codigo.required=!q;f.elements.seguridad_epilepsia.disabled=f.elements.code.value==='IND';f.elements.seguridad_epilepsia.required=!f.elements.seguridad_epilepsia.disabled}
- f.elements.code.onchange=syncRun;syncRun()
- f.onsubmit=e=>{
-  const a=fields(e)
-  applyChange({...a,op:'run',model,v,n,seguridad_epilepsia:a.seguridad_epilepsia?+a.seguridad_epilepsia:null,seguridad_codigo:a.seguridad_codigo&&a.seguridad_codigo!=='NV'?+a.seguridad_codigo:null,confianza_tipo_no_valorable:a.seguridad_codigo==='NV',original:r})
+function signState(r){
+ if(!r)return 'Pendiente'
+ return r.estado_descriptores||(/^[12]/.test(r.code)?'Pendiente':r.code==='IND'?'No valorable':'No procede')
+}
+function aiSigns(r){return JSON.parse(r?.descriptores||'[]')}
+function signSummary(r){
+ const names=aiSigns(r).map(x=>[x.nombre,x.lado,x.parte].filter(Boolean).join(' · '))
+ return names.length?names.join(' → '):signState(r)
+}
+function runPanel(v){
+ return '<div class=aiPanel><h3>Descriptores de IA · Tabla 2</h3><p>Elige una consulta para registrar su fecha, hora y respuesta. Cada consulta se guarda por separado.</p>'+
+ systems.map((m,i)=>'<div class=aiSeries><b>'+m+'</b>'+[1,2,3,4,5].map(n=>{
+  const r=runAt(v,m,n),count=aiSigns(r).length
+  return '<button type=button onclick="models('+[v,i,n].join(',')+')" class="'+(r?'filled':'')+'" title="'+esc(signSummary(r))+'">'+n+'.ª<small>'+esc(r?.day||'Sin fecha')+' '+esc(r?.hora||'')+'</small><small>'+(count?count+' descrip.':r?signState(r):'Sin registrar')+'</small></button>'
+ }).join('')+'</div>').join('')+'</div>'
+}
+function models(v,i,n){
+ if(busy||dirty.size)return $('modal').open?$('err').textContent='Guarda primero los cambios de la tabla de IA.':notify('Guarda primero los cambios de la tabla de IA.')
+ const model=systems[i],r=runAt(v,model,n),cat=data.catalog,dlg=$('aiDialog')
+ const list=Object.entries(cat.grupos).flatMap(([grupo,items])=>items.map(nombre=>({grupo,nombre})))
+ const chosen=aiSigns(r)
+ dlg.innerHTML='<h2>'+id(v)+' · '+model+' · Consulta '+n+' de 5</h2><form id=aiForm><div class=grid>'+
+ inputField('day','Fecha de consulta',r?.day,'type=date required')+inputField('hora','Hora local de consulta',r?.hora,'type=time')+
+ inputField('version','Versión del modelo',r?.version,'maxlength=120')+selectField('code','Respuesta y código ILAE',codes(),r?.code,true)+
+ selectField('se','Seguridad epilepsia (1–10)',Array.from({length:10},(_,i)=>i+1),r?.seguridad_epilepsia)+
+ selectField('sc','Seguridad código (0–5)',[0,1,2,3,4,5,'NV'],r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)+'</div>'+
+ '<h3>Descriptores · ILAE 2025</h3><p id=aiNA></p><div id=aiPicker><p>Marca los términos en el orden de la respuesta. Puedes seleccionar varios. Añade el lado o la región corporal si la IA los indica.</p>'+
+ '<label>Resultado<select name=estado>'+['Pendiente','Ninguno','No valorable','Registrados'].map(s=>opt(s,s,signState(r))).join('')+'</select></label>'+
+ '<div id=aiSeq></div><label>Buscar descriptor<input type=search id=aiSearch placeholder="Buscar por nombre o grupo"></label><div id=aiList>'+
+ Object.entries(cat.grupos).map(([group,names])=>'<div><h4>'+esc(group)+'</h4>'+names.map(name=>{
+  const idx=list.findIndex(x=>x.nombre===name&&x.grupo===group)
+  return '<label><input type=checkbox value="'+idx+'" '+(chosen.some(x=>x.nombre===name&&x.grupo===group)?'checked':'')+'>'+esc(name)+'</label>'
+ }).join('')+'</div>').join('')+'</div></div>'+
+ '<p role=alert id=aiError></p><div class="actions aiSave"><button type=submit class=primary>Guardar consulta</button><button type=button id=aiCancel>Cancelar</button></div></form>'
+ const f=$('aiForm'),q=f.elements,boxes=[...$('aiList').querySelectorAll('input')]
+ function draw(){
+  $('aiSeq').innerHTML=chosen.map((x,j)=>'<div><b>'+(j+1)+'. '+esc(x.nombre)+'</b><select aria-label="Lado '+(j+1)+'">'+opt('','Lado',x.lado)+cat.lados.map(l=>opt(l,l,x.lado)).join('')+'</select><input aria-label="Parte del cuerpo '+(j+1)+'" maxlength=80 placeholder="Parte del cuerpo" value="'+esc(x.parte)+'"><button type=button aria-label="Quitar '+esc(x.nombre)+'">×</button></div>').join('')
+  Array.from($('aiSeq').children).forEach((row,j)=>{
+   const x=chosen[j]
+   row.querySelector('select').onchange=e=>x.lado=e.target.value
+   row.querySelector('input').oninput=e=>x.parte=e.target.value.trim()
+   row.querySelector('button').onclick=()=>boxes[list.findIndex(a=>a.nombre===x.nombre&&a.grupo===x.grupo)].click()
+  })
  }
+ for(const b of boxes)b.onchange=()=>{
+  const x=list[+b.value]
+  if(b.checked)chosen.push({...x,lado:'',parte:''})
+  else chosen.splice(chosen.findIndex(a=>a.nombre===x.nombre&&a.grupo===x.grupo),1)
+  q.estado.value=chosen.length?'Registrados':'Pendiente';draw()
+ }
+ q.estado.onchange=()=>{
+  if(chosen.length&&q.estado.value!=='Registrados'){
+   if(!confirm('¿Quitar los descriptores marcados?')){q.estado.value='Registrados';return}
+   chosen.length=0;boxes.forEach(b=>b.checked=false);draw()
+  }
+ }
+ const simple=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ $('aiSearch').oninput=e=>{
+  for(const b of boxes)b.parentElement.hidden=!simple(list[+b.value].grupo+' '+list[+b.value].nombre).includes(simple(e.target.value.trim()))
+  for(const group of $('aiList').children)group.hidden=!group.querySelector('label:not([hidden])')
+ }
+ $('aiSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+ function syncAI(){
+  const k=q.code.value,eligible=/^[12]/.test(k)
+  q.se.disabled=k==='IND';q.se.required=!q.se.disabled
+  q.sc.disabled=['NE','IND'].includes(k);q.sc.required=!q.sc.disabled
+  $('aiPicker').hidden=!eligible
+  $('aiNA').textContent=eligible?'':!k?'Selecciona una respuesta para continuar.':k==='IND'?'No valorable':'No procede para esta respuesta.'
+ }
+ q.code.onchange=syncAI;syncAI();draw()
+ $('aiCancel').onclick=()=>dlg.close()
+ dlg.oncancel=e=>{if(busy)e.preventDefault()}
+ f.onsubmit=async e=>{
+  e.preventDefault()
+  if(busy)return
+  const k=q.code.value,eligible=/^[12]/.test(k),sc=q.sc.value
+  if(!eligible&&chosen.length&&!confirm('El nuevo código no admite estos descriptores. ¿Quitarlos de la consulta?'))return
+  const payload={op:'run',model,v,n,original:r,code:k,day:q.day.value,hora:q.hora.value,version:q.version.value.trim(),
+   seguridad_epilepsia:q.se.disabled?null:+q.se.value,seguridad_codigo:q.sc.disabled||sc==='NV'?null:+sc,confianza_tipo_no_valorable:!q.sc.disabled&&sc==='NV',
+   estado_descriptores:eligible?q.estado.value:k==='IND'?'No valorable':'No procede',descriptores:eligible?chosen:[]}
+  busy=true
+  f.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try{
+   await post(payload);await load()
+   const top=window.scrollY
+   render();window.scrollTo(0,top)
+   if($('aiPanelHost'))$('aiPanelHost').innerHTML=runPanel(v)
+   dlg.close();notify(model+' · Consulta '+n+' guardada')
+  }catch(err){$('aiError').textContent=err.message}
+  finally{busy=false;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }
+ dlg.showModal();dlg.scrollTop=0
 }
 function referenceFields(code='',source=''){
  const options=codes().filter(([k])=>k!=='IND')
@@ -119,7 +192,7 @@ function humanResult(answer){
 function aiResult(run){
  const k=run?.code
  const x=researchResult(k?{naturaleza:['NE','IND'].includes(k)?k:'E',codigo_ilae:k}:null)
- return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+'</td>'
+ return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+(run?'<small>'+esc([run.day,run.hora].filter(Boolean).join(' '))+'</small><small>'+esc(signSummary(run))+'</small>':'')+'</td>'
 }
 function researchBank(t){
  if(!data.clips.length)return '<p class=empty>Incorpora vídeos desde Administración.</p>'
@@ -177,8 +250,8 @@ async function exportStudy(){
  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='ILAE_'+(selectedMode()?'pruebas':'estudio')+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function templateCSV(){
- const lines=['video;modelo;ejecucion;codigo;seguridad_epilepsia;seguridad_codigo;version;fecha;entrada;instrucciones;ajustes']
- for(const c of data.clips)for(const m of systems)for(let n=1;n<=5;n++)if(!runAt(c.id,m,n))lines.push([id(c.id),m,n,'','','','','','','',''].join(';'))
+ const lines=['video;modelo;ejecucion;codigo;seguridad_epilepsia;seguridad_codigo;version;fecha;entrada;instrucciones;ajustes;hora;estado_descriptores;descriptores']
+ for(const c of data.clips)for(const m of systems)for(let n=1;n<=5;n++)if(!runAt(c.id,m,n))lines.push([id(c.id),m,n,...Array(11).fill('')].join(';'))
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='Plantilla_IA.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 async function batchAI(el){
@@ -267,13 +340,13 @@ function confirmRemoval(v){
 }
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
- return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
+ return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión, la fecha y la hora de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
  data.clips.map(c=>foldClip(c,'admin')+'<div class="line videoTitle"><div style="flex:1;min-width:190px;overflow-wrap:anywhere"><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
  const key=v+'_'+i+'_'+n,r=runAt(v,systems[i],n)
- const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label></td>'
+ const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label>'+(suffix==='x'?'<label>Hora local<input type=time id="r'+key+'h" value="'+esc(r?.hora||'')+'" oninput="gridEdit(\''+key+'\',\'h\')"></label>':'')+(suffix==='y'?button('Descriptores · '+(aiSigns(r).length||signState(r)),'models('+[v,i,n].join(',')+')'):'')+'</td>'
  return field('x','Versión','text',r?.version)+field('y','Fecha de consulta','date',r?.day)
 }
 function cells(v,i,n){
@@ -281,7 +354,7 @@ function cells(v,i,n){
  const pick=(j,title,opts,value)=>'<td><select id="r'+key+j+'" aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" onchange="gridEdit(\''+key+'\',\''+j+'\')" '+(j==='a'&&nature==='IND'||['c','d'].includes(j)&&['NE','IND'].includes(nature)?'disabled':'')+'>'+opt('','—',value)+(j==='c'?groupedCodes(opts,value):opts.map(([x,t])=>opt(x,t,value)).join(''))+'</select></td>'
  return pick('b','Crisis',[['E','Sí'],['NE','No'],['IND','NV']],nature)+pick('a','Seguridad epilepsia',Array.from({length:10},(_,i)=>[i+1,i+1]),r?.seguridad_epilepsia)+pick('c','Código',codes().filter(a=>!['IND','NE'].includes(a[0])),nature==='E'?k:'')+pick('d','Seguridad código',[0,1,2,3,4,5,'NV'].map(x=>[x,x]),r?.confianza_tipo_no_valorable?'NV':r?.seguridad_codigo)
 }
-function picks(key){return [...'bacdxy'].map(j=>$('r'+key+j))}
+function picks(key){return [...'bacdxyh'].map(j=>$('r'+key+j))}
 function gridEdit(key,j){
  let [b,a,c,d]=picks(key)
  if(j==='b'){
@@ -300,14 +373,15 @@ async function saveGrid(){
  let items=[],clear=false
  for(const key of dirty){
   let [v,i,n]=key.split('_').map(Number),model=systems[i],original=runAt(v,model,n)
-  let [b,a,c,d,version,day]=picks(key).map(x=>x.value.trim())
+  let [b,a,c,d,version,day,hora]=picks(key).map(x=>x.value.trim())
+  if(!picks(key)[6].checkValidity()||hora&&!day)return notify('Revisa la fecha y hora de '+id(v)+' · '+model+' · '+n)
   if(!picks(key)[5].checkValidity()){picks(key)[5].reportValidity();return}
-  if(!b&&!original&&(version||day)){picks(key)[0].focus();return notify('Selecciona la naturaleza del episodio para guardar la determinación.')}
+  if(!b&&!original&&(version||day||hora)){picks(key)[0].focus();return notify('Selecciona la naturaleza del episodio para guardar la determinación.')}
   if(!b&&!a&&!c&&!d){if(original){clear=true;items.push({v,model,n,original,clear:true,code:''})}continue}
   if(!b||b!=='IND'&&!a||b==='E'&&(!c||!d)||a&&((b==='E')!=(+a>=6))){
    picks(key)[0].focus();return notify('Completa '+id(v)+' · '+model+' · '+n+'. Sí requiere 6–10 y código. No requiere 1–5.')
   }
-  items.push({v,model,n,original,version,day,code:b==='E'?c:b,seguridad_epilepsia:a?+a:null,seguridad_codigo:d&&d!=='NV'?+d:null,confianza_tipo_no_valorable:d==='NV'})
+  items.push({v,model,n,original,version,day,hora,code:b==='E'?c:b,seguridad_epilepsia:a?+a:null,seguridad_codigo:d&&d!=='NV'?+d:null,confianza_tipo_no_valorable:d==='NV'})
  }
  if(clear&&!confirm('¿Borrar las determinaciones que has vaciado?'))return
  busy=true

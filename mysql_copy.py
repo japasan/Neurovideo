@@ -56,7 +56,7 @@ def prepare(c,folder,media,labels,origins,sources,catalog):
     return name,stream()
 
 def generate(db,name,videos,media,labels,origins,sources,catalog):
-    yield f"""-- Humanos vs IA 0.10.0 | MySQL 8 | UTC | Archivos de vídeo: {'sí' if media else 'no'}
+    yield f"""-- Humanos vs IA 0.10.1 | MySQL 8 | UTC | Archivos de vídeo: {'sí' if media else 'no'}
 -- No se incluyen sesiones de acceso activas. Verificar FIN COPIA antes de importar.
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
@@ -68,6 +68,7 @@ SET FOREIGN_KEY_CHECKS=0;
     for t in tables:yield schema(db,t)
     yield """CREATE TABLE catalogos (categoria VARCHAR(40), codigo VARCHAR(190), detalle LONGTEXT, PRIMARY KEY(categoria,codigo)) ENGINE=InnoDB;
 CREATE TABLE descriptores (p BIGINT,v BIGINT,trial BIGINT,sesion INT,orden INT,grupo TEXT,nombre TEXT,lado TEXT,parte TEXT,PRIMARY KEY(p,v,trial,sesion,orden)) ENGINE=InnoDB;
+CREATE TABLE descriptores_ia (v BIGINT,modelo VARCHAR(190),consulta INT,orden INT,grupo TEXT,nombre TEXT,lado TEXT,parte TEXT,PRIMARY KEY(v,modelo,consulta,orden)) ENGINE=InnoDB;
 CREATE TABLE video_bloques (v BIGINT, bloque INT, contenido MEDIUMBLOB, PRIMARY KEY(v,bloque), FOREIGN KEY(v) REFERENCES clips(id)) ENGINE=InnoDB;
 CREATE TABLE copia_estado (version_app VARCHAR(32),con_videos INT,total_archivos BIGINT) ENGINE=InnoDB;
 START TRANSACTION;
@@ -82,6 +83,9 @@ START TRANSACTION;
         for p,v,trial,answer in db.execute('SELECT p,v,trial,answer FROM '+ident(t)+' WHERE answer IS NOT NULL'):
             for j,x in enumerate(json.loads(answer).get('descriptores',[]),1):
                 yield insert('descriptores',(p,v,trial,i,j,x['grupo'],x['nombre'],x['lado'],x['parte']))
+    for v,m,n,signs in db.execute('SELECT v,model,n,descriptores FROM runs'):
+        for j,x in enumerate(json.loads(signs or '[]'),1):
+            yield insert('descriptores_ia',(v,m,n,j,x['grupo'],x['nombre'],x['lado'],x['parte']))
     yield 'COMMIT;\nSET FOREIGN_KEY_CHECKS=@prev_fk;\n'
     for v,path,digest in videos:
         h=hashlib.sha256()
@@ -90,4 +94,4 @@ START TRANSACTION;
                 h.update(b)
                 yield insert('video_bloques',(v,i,b))
         if h.hexdigest()!=digest:raise ValueError('Archivo de vídeo modificado durante la copia.')
-    yield insert('copia_estado',('0.10.0',int(media),len(videos)))+'-- FIN COPIA\n'
+    yield insert('copia_estado',('0.10.1',int(media),len(videos)))+'-- FIN COPIA\n'

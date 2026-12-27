@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.10.0."""
+"""Humanos vs IA · Servicio WSGI, versión 0.10.1."""
 import research as rs, mysql_copy
 from urllib.parse import parse_qs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parent
 DEMO=False
 DATA=Path(os.environ.get('NEUROVIDEO_DATA',Path.home()/'NeuroVideo_Datos'))/'humanos_080'
 TYPES=json.loads((ROOT/'tipos.json').read_text())
-CATALOG=json.loads((ROOT/"descriptores.json").read_text())
+CATALOG=rs.CATALOG
 LABELS=dict(TYPES,NE='No epiléptico',IND='Indeterminado')
 GROUPS=['Neuropediatra','Pediatra general','Residente de pediatría']
 TOKEN=secrets.token_urlsafe(32)
@@ -145,7 +145,7 @@ def assign(c,p,reset=False):
         if ids:schedule(c,p,t)
 
 def state(c):
-    return dict(days=days(c),stages={i:stage(c,i,0) for i, in c.execute('select id from people')},admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
+    return dict(catalog=CATALOG,days=days(c),stages={i:stage(c,i,0) for i, in c.execute('select id from people')},admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
 def txt(d,k,n=120):
     s=d[k];require(isinstance(s,str) and 0<len(s.strip())<=n,'Revisa los campos obligatorios.');return s.strip()
 def change(c,d):
@@ -330,20 +330,6 @@ def sendfile(path,start,total):
             yield b
             total-=len(b)
 
-def validate_signs(a):
-    signs=a.get('descriptores',[])
-    require(type(signs)==list and len(signs)<=120,'Lista de descriptores incorrecta.')
-    if not signs:return
-    require(a.get('estado')=='LECTURA' and a.get('naturaleza')=='E' and str(a.get('codigo_ilae','')).startswith(('1','2')),'Descriptores no aplicables.')
-    seen=set()
-    for x in signs:
-        require(type(x)==dict and set(x)=={'grupo','nombre','lado','parte'} and all(type(v)==str for v in x.values()),'Descriptor incorrecto.')
-        g,n=x['grupo'],x['nombre']
-        key=(g,n if g!='Otros' else '')
-        require(key not in seen and (0<len(n.strip()) and len(n)<=250 if g=='Otros' else n in CATALOG['grupos'].get(g,[])),'Descriptor no válido o repetido.')
-        require(x['lado'] in ['']+CATALOG['lados'] and len(x['parte'])<=80,'Modificador no válido.')
-        seen.add(key)
-
 def application(env,respond):
     method=env['REQUEST_METHOD'];path=env['PATH_INFO']
     headers=[('Cache-Control','no-store'),('Referrer-Policy','same-origin' if path=='/' else 'no-referrer'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','SAMEORIGIN'),('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'none'; object-src 'none'")]
@@ -455,7 +441,7 @@ def application(env,respond):
             if p:
                 if op!='read' or (d.get('p'),d.get('trial'))!=(p,t):return fail()
                 require(current['stage'] in ('first','second'),'No hay una sesión abierta. Actualiza la página.')
-                validate_signs(d['answer'])
+                rs.validate_signs(d['answer'])
                 result=rs.follow_save(c,d,TYPES) if second else change(c,d)
             elif op=='reset_study':result=reset_study(c,sid,uid,d)
             elif op=='remove_clip':result=remove_clip(c,d)
@@ -499,7 +485,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.10.0',ORIGIN,flush=True)
+        print('Humanos vs IA 0.10.1',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

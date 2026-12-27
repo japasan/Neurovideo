@@ -8,6 +8,42 @@ def check(ok,msg):
 def rows(c,q,args=()):
     return [dict(r) for r in c.execute(q,args)]
 def dump(x): return json.dumps(x,ensure_ascii=False)
+from pathlib import Path
+CATALOG=json.loads(Path(__file__).with_name('descriptores.json').read_text(encoding='utf-8'))
+def validate_signs(a,ai=False):
+    signs=a.get('descriptores',[])
+    check(type(signs)==list and len(signs)<=120,'Lista de descriptores incorrecta.')
+    if not signs:return
+    check(a.get('estado')=='LECTURA' and a.get('naturaleza')=='E' and str(a.get('codigo_ilae','')).startswith(('1','2')),'Descriptores no aplicables.')
+    seen=set()
+    for x in signs:
+        check(type(x)==dict and set(x)=={'grupo','nombre','lado','parte'} and all(type(v)==str for v in x.values()),'Descriptor incorrecto.')
+        g,n=x['grupo'],x['nombre']
+        check(not ai or g!='Otros','Usa solo los descriptores de la tabla 2.')
+        key=(g,n if g!='Otros' else '')
+        check(key not in seen and (0<len(n.strip()) and len(n)<=250 if g=='Otros' else n in CATALOG['grupos'].get(g,[])),'Descriptor no válido o repetido.')
+        check(x['lado'] in ['']+CATALOG['lados'] and len(x['parte'])<=80,'Modificador no válido.')
+        seen.add(key)
+
+def ai_fields(c,key,z,d,prev,day):
+    old=prev or {}
+    hour=d.get('hora',old.get('hora') or '')
+    check(isinstance(hour,str) and (not hour or (day and re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',hour))),'Revisa la fecha y hora de consulta.')
+    if hour:
+        check(not c.execute('select 1 from runs where v=? and model=? and n<>? and day=? and hora=?',(*key,day,hour)).fetchone(),'Ya existe otra consulta de esa IA para este vídeo en el mismo minuto.')
+    eligible=z.startswith(('1','2'))
+    status=d.get('estado_descriptores',old.get('estado_descriptores') or 'Pendiente')
+    signs=d.get('descriptores',json.loads(old.get('descriptores') or '[]'))
+    if not eligible:
+        check(not signs and status not in ('Registrados','Ninguno'),'Revisa los descriptores en la ficha técnica antes de cambiar de clase.')
+        status='No procede' if z!='IND' else 'No valorable'
+    elif 'estado_descriptores' not in d and not str(old.get('code','')).startswith(('1','2')):
+        status='Pendiente'
+    check(status in ('Pendiente','Ninguno','Registrados','No valorable','No procede') and (not eligible or status!='No procede'),'Estado de descriptores incorrecto.')
+    check((status=='Registrados')==bool(signs),'Revisa la selección de descriptores.')
+    validate_signs(dict(descriptores=signs,estado='LECTURA',naturaleza='E',codigo_ilae=z),ai=True)
+    return hour,status,dump(signs)
+
 def init(c):
     c.executescript("""
     CREATE TABLE IF NOT EXISTS meta(v INTEGER PRIMARY KEY REFERENCES clips,info TEXT);
@@ -20,6 +56,8 @@ def init(c):
     cols={r[1] for r in c.execute('pragma table_info(runs)')}
     for k in ['seguridad_epilepsia','seguridad_codigo','confianza_tipo_no_valorable']:
         if k not in cols:c.execute('alter table runs add column '+k+' INTEGER')
+    for col in ('hora','estado_descriptores','descriptores'):
+        if col not in cols:c.execute('alter table runs add column '+col+' TEXT')
     for model,(k,z) in zip(MODELS,FIELDS):
         c.execute(f"""insert or ignore into runs(v,model,n,code,version,settings)
           select id,?,1,{k},{z},'Registro anterior a 0.6' from clips where {k}<>''""",(model,))
@@ -224,6 +262,10 @@ def admin(c,d,labels,demo):
                 entry=dict(op='run',v=int(a['video'].upper().lstrip('V')),model=a['modelo'],n=int(a['ejecucion']),
                  code=a['codigo'],version=a['version'],seguridad_codigo=int(conf) if conf and conf.upper()!='NV' else None,confianza_tipo_no_valorable=conf.upper()=='NV',seguridad_epilepsia=int(nature) if nature else None,day=a['fecha'],
                  input=a['entrada'],prompt=a['instrucciones'],settings=a['ajustes'])
+                entry['hora']=a.get('hora','')
+                if a.get('descriptores'):entry['descriptores']=json.loads(a['descriptores'])
+                if a.get('estado_descriptores'):entry['estado_descriptores']=a['estado_descriptores']
+                elif entry.get('descriptores'):entry['estado_descriptores']='Registrados'
                 admin(c,entry,labels,demo)
                 count+=1
             except (ValueError,TypeError,KeyError) as err:
@@ -269,7 +311,8 @@ def admin(c,d,labels,demo):
             details=[d.get(k,(prev or {}).get(k)) or '' for k in ('version','day','input','prompt','settings')]
             check(all(isinstance(x,str) and len(x)<=lim for x,lim in zip(details,(120,10,120,8000,500))),'Revisa los datos de la ejecución.')
             if details[1]:check(dt.date.fromisoformat(details[1])<=dt.date.today()+dt.timedelta(days=1),'Fecha futura.')
-            c.execute('insert or replace into runs(v,model,n,code,version,day,input,prompt,settings,seguridad_epilepsia,seguridad_codigo,confianza_tipo_no_valorable) values(?,?,?,?,?,?,?,?,?,?,?,?)',(*key,z,*details,se,sc,int(nv)))
+            extra=ai_fields(c,key,z,d,prev,details[1])
+            c.execute('insert or replace into runs(v,model,n,code,version,day,input,prompt,settings,seguridad_epilepsia,seguridad_codigo,confianza_tipo_no_valorable,hora,estado_descriptores,descriptores) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(*key,z,*details,se,sc,int(nv),*extra))
         if n==1:
             k,w=FIELDS[MODELS.index(m)]
             c.execute(f'update clips set {k}=?,{w}=? where id=?',(z,details[0] if z else '',v))
@@ -532,6 +575,8 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         'videos':[dict(video=v,**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
+    exports['descriptores_ia']=[dict(video=r['v'],modelo=r['model'],consulta=r['n'],fecha=r['day'],hora=r['hora'],orden=j,**x)
+        for r in exports['ia'] for j,x in enumerate(json.loads(r['descriptores'] or '[]'),1)]
     exports['descriptores']=[dict(video=r['video'],lector=r.get('lector_sesion') or r['lector'],sesion=i,orden=j,**sign)
         for i,records in enumerate((hum,fl),1) for r in records for j,sign in enumerate(r.get('descriptores',[]),1)]
     return dict(tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)

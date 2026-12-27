@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.10.0
+# Humanos vs IA · 0.10.1
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.10.0 desde 0.8.x o 0.9.0
+## Actualizar a 0.10.1 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las
@@ -63,6 +63,16 @@ La primera actualización cambia de 21 a 14 días el intervalo anterior.
 Otros valores configurados y fechas de apertura ya asignadas se conservan.
 El reinicio protegido de investigadores conserva los registros de ChatGPT,
 Gemini y Claude, incluido su historial, y restablece el intervalo a 14 días.
+
+## Descriptores de IA · 0.10.1
+
+En Administración, despliega el vídeo y abre Ficha técnica. Debajo del formulario hay cinco consultas por cada modelo. También puedes pulsar Descriptores en la tabla de IA tras guardar los cambios pendientes. Cada consulta tiene su propio botón de guardado, independiente del de la ficha. Las consultas se realizan manualmente fuera de la aplicación.
+
+Registra la fecha real y la hora local de cada consulta. Usa una misma zona horaria en todo el estudio. La hora se puede dejar vacía si se desconoce. Cuando se indica, se comprueba que dos consultas del mismo modelo sobre el mismo vídeo no tengan idéntica fecha y minuto. No hay un intervalo preestablecido.
+
+Con un código de clase 1 o 2, marca los términos en el orden de la respuesta. Puedes filtrar por nombre o grupo. El lado y la región corporal son opcionales. Usa Ninguno si la IA indica que no detecta signos y No valorable si así lo expresa. Pendiente identifica una transcripción incompleta. Para otras clases o un episodio no epiléptico se muestra No procede. Las correcciones quedan en el historial.
+
+La actualización añade columnas a runs al iniciar y conserva las consultas anteriores. El CSV ia incluye el estado y la lista JSON. El CSV descriptores_ia y la tabla homónima de MySQL contienen una fila por signo. La plantilla CSV admite hora en formato HH:MM, estado_descriptores y descriptores en el formato JSON de ia.csv. Se mantienen las plantillas anteriores.
 
 ## Versión 0.10.0
 
