@@ -532,6 +532,8 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
         'videos':[dict(video=v,**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
+    exports['descriptores']=[dict(video=r['video'],lector=r.get('lector_sesion') or r['lector'],sesion=i,orden=j,**sign)
+        for i,records in enumerate((hum,fl),1) for r in records for j,sign in enumerate(r.get('descriptores',[]),1)]
     return dict(tables=tables,summary=[len(vids),len(humans),len(refs),len(patients),sum(not md.get(v,{}).get('paciente') for v in vids)],exports=exports)
 def archive(result,options):
     import csv,io,zipfile
@@ -539,7 +541,9 @@ def archive(result,options):
     with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
         def save(name,head,items):
             f=io.StringIO();w=csv.writer(f,delimiter=';',quoting=csv.QUOTE_ALL)
-            def safe(x):return "'"+x if isinstance(x,str) and x.lstrip().startswith(('=','+','-','@')) else x
+            def safe(x):
+                if isinstance(x,list):return dump(x)
+                return "'"+x if isinstance(x,str) and x.lstrip().startswith(('=','+','-','@')) else x
             w.writerow([safe(k) for k in head]);w.writerows([[safe(x) for x in row] for row in items])
             z.writestr(name+'.csv',f.getvalue().encode('utf-8-sig'))
         index=[dump(options)]

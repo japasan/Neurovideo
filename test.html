@@ -31,6 +31,16 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 #binary input[type=radio]{width:17px;margin:0}
 #binary label:has(:checked){background:#e5f6f1;border-color:#06756d;color:#075d56}
 #binary label:has(:disabled){opacity:.5;cursor:default}
+#signList>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:5px;margin:14px 0;border:1px solid #d5e4e6;border-radius:10px;overflow:hidden;padding:0 6px 6px}
+#signList h3{grid-column:1/-1;margin:0 -6px 2px;padding:8px 12px;color:white;background:#12675f;font-size:15px}
+#signList>div:nth-child(even) h3{background:#265470}
+#signList label{display:flex;align-items:center;gap:8px;cursor:pointer;background:#f1f6f9;padding:9px;border-radius:6px;margin:0;font:500 14px/1.35 system-ui}
+#signList label:hover{background:#e2eeef}
+#signList label:has(:checked){background:#d6f4ea;box-shadow:inset 0 0 0 2px #08746a;color:#06584e}
+#signList input{margin:0;width:17px;height:17px;flex:none;accent-color:#08756b}
+#sequence>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-bottom:1px solid #cfe0e0;padding:8px 0;font-size:14px}
+#sequence>* :is(input,select,b){flex:1 1 145px;min-width:0;font-size:14px}
+#signCount{float:right;color:#08746a;font-size:14px}
 </style>
 <style>header{display:none}body{background:#f2f6f9}main{padding:0}section,article{border-radius:12px}aside{top:0}#caso,#lector{background:#edf5f9}</style><main><div class="layout"><aside><article><h2>Vídeo del episodio</h2><p class="hint">Reproducciones ilimitadas · Audio si está disponible.</p>
 <video id=video controls playsinline preload="metadata"></video>
@@ -52,7 +62,11 @@ input[type=radio]{display:inline-block;width:17px;margin:0 6px 0 0;accent-color:
 <section id=ep hidden><h2>03 &nbsp; Clasificación ILAE 2025</h2><p class=hint>Selecciona el código más preciso que puedas justificar. Si solo puedes identificar la clase, pulsa su encabezado.</p>
 <div id=types role=radiogroup aria-label="Tipo de crisis ILAE 2025"></div>
 <p class=note id=selection role=status></p>
-<h3>Confianza en el tipo de crisis seleccionado (0–5)</h3><div id=typeScale class=scale role=group aria-label="Confianza en el tipo"></div><label class="unavailable"><input type=checkbox id=nvType> No valorable por información visual insuficiente.</label><p role=status class=note id=typeText></p></section></div>
+<h3>Confianza en el tipo de crisis seleccionado (0–5)</h3><div id=typeScale class=scale role=group aria-label="Confianza en el tipo"></div><label class="unavailable"><input type=checkbox id=nvType> No valorable por información visual insuficiente.</label><p role=status class=note id=typeText></p></section>
+<section id=semiology hidden><h2><span id=signCount role=status>0 seleccionados</span>04 &nbsp; Descriptores ILAE 2025</h2>
+<p class=hint>Tabla 2 · Opcional para crisis focales o de origen desconocido. Marca los signos en orden de aparición. Puedes dejar la lista vacía. Para cambiar el orden, desmarca y vuelve a marcar.</p>
+<div id=signList></div><label>Otros fenómenos<input id=otherSign maxlength=250 placeholder="Texto libre, sin datos identificativos"></label>
+<div id=sequence></div></section></div>
 <section><div class=actions><button class=primary>Enviar clasificación</button></div><p role=alert id=msg></p></section></form></div></main>
 <dialog id=review><h2>Confirmar clasificación</h2><p>Al confirmar, el caso quedará cerrado.</p><pre id=output></pre><div class=actions><button id=back>Volver</button><button class=primary id=save>Confirmar y guardar</button><p id=err role=alert></p></div></dialog>
 <script>
@@ -121,6 +135,52 @@ for(const key of ['1','2','3','4']){
  }
  $('types').append(group)
 }
+const catalog=window.parent.currentCase.catalog, signs=new Map()
+function renderSequence(){
+ const box=$('sequence')
+ box.replaceChildren()
+ $('signCount').textContent=signs.size+' seleccionados'
+ let n=0
+ for(const x of signs.values()){
+  const line=document.createElement('div'), label=document.createElement('b'),side=document.createElement('select'),part=document.createElement('input')
+  label.textContent=(++n)+' · '+x.nombre
+  side.add(new Option('Lado (opcional)',''))
+  for(const name of catalog.lados)side.add(new Option(name,name))
+  side.value=x.lado;side.onchange=()=>x.lado=side.value
+  part.placeholder='Parte del cuerpo';part.maxLength=80;part.value=x.parte;part.oninput=()=>x.parte=part.value.trim()
+  side.setAttribute('aria-label','Lado · '+x.nombre);part.setAttribute('aria-label','Parte del cuerpo · '+x.nombre)
+  line.append(label,side,part);box.append(line)
+ }
+}
+for(const [group,items] of Object.entries(catalog.grupos)){
+ const block=document.createElement('div'),title=document.createElement('h3')
+ title.textContent=group;block.append(title)
+ for(const nombre of items){
+  const label=document.createElement('label'),check=document.createElement('input')
+  check.type='checkbox'
+  check.onchange=()=>{
+   if(check.checked)signs.set(nombre,{grupo:group,nombre,lado:'',parte:''})
+   else signs.delete(nombre)
+   renderSequence()
+  }
+  label.append(check,nombre);block.append(label)
+ }
+ $('signList').append(block)
+}
+function signSync(code){
+ const hide=!code||!['1','2'].includes(code[0])
+ if(hide&&!$('semiology').hidden){
+  for(const box of $('signList').querySelectorAll('input'))box.checked=false
+  signs.clear();renderSequence();$('otherSign').value=''
+ }
+ $('semiology').hidden=hide
+}
+function signData(){
+ if($('semiology').hidden)return []
+ const list=[...signs.values()],other=v('otherSign').trim()
+ if(other)list.push({grupo:'Otros',nombre:other,lado:'',parte:''})
+ return list
+}
 function chosen(){return radios.find(r=>r.checked)?.value||null}
 function resetConfidence(){certainty=null;$('nvType').checked=false}
 function decision(){return $('answerYes').checked?'E':$('answerNo').checked?'NE':null}
@@ -133,7 +193,7 @@ function sync(){
  if(r&&!vid.paused)vid.pause()
  $('clinical').hidden=r;$('excluded').hidden=!r;$('ep').hidden=!e
  if(!e){resetConfidence();for(const radio of radios)radio.checked=false}
- const selected=chosen()
+ const selected=chosen();signSync(selected)
  $('selection').textContent=selected?'Selección · '+selected+' · '+types[selected]:'Selecciona una opción de la lista.'
  const noType=$('nvType').checked
  if(noType)certainty=null
@@ -186,8 +246,8 @@ f.onsubmit=ev=>{
  if(score>=6&&!code)return $('msg').textContent='Selecciona un código ILAE.'
  if(score>=6&&(!code||(certainty===null&&!$('nvType').checked)))return $('msg').textContent='Selecciona un tipo y su confianza (0–5) o marca No valorable para la confianza.'
  vid.pause()
- record={version:'0.9.9',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':decision(),no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
- $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':nv?'No valorable':'¿Es una crisis epiléptica? '+(decision()==='E'?'Sí':'No'),r||nv?'':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:''].join('\n')
+ record={descriptores:signData(),version:'0.10.0',caso:v('caso'),lector:v('lector'),estado:r?'EXCLUIDO_RECONOCIDO':'LECTURA',pases:passes,segundos_desde_inicio:started?Math.round((Date.now()-started)/1000):null,naturaleza:r?null:nv?'IND':decision(),no_valorable:nv,seguridad_epilepsia:score,clase:code?['','F','U','G','NC'][code[0]]:null,codigo_ilae:code,etiqueta:types[code]||null,seguridad_codigo:certainty,confianza_tipo_no_valorable:!!code&&$('nvType').checked}
+ $('output').textContent=[info.video+' · '+info.lector,r?'Excluido por reconocimiento':nv?'No valorable':'¿Es una crisis epiléptica? '+(decision()==='E'?'Sí':'No'),r||nv?'':$('natureText').textContent,code?code+' · '+types[code]+' · '+$('typeText').textContent:'',record.descriptores.length?'Descriptores · '+record.descriptores.map(x=>[x.nombre,x.lado,x.parte].filter(Boolean).join(' · ')).join(' → '):''].filter(Boolean).join('\n')
  $('review').showModal()}
 $('back').onclick=()=>$('review').close()
 $('save').onclick=async()=>{ $('save').disabled=true;try{await window.parent.storeReading(record,info)}catch(e){$('err').textContent=e.message;$('save').disabled=false} }

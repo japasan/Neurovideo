@@ -29,7 +29,7 @@ function originField(value){
 }
 function metaForm(v){
  const a=data.meta[v]||{},yn=['Sí','No','No valorable']
- const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Vídeo','vEEG']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','Interacción durante la crisis',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
+ const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Vídeo','vEEG']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','¿Reactivo a estímulos durante la crisis?',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
  modal('<h2>Ficha técnica · '+id(v)+'</h2><video controls preload="metadata" style="max-height:24vh" onloadedmetadata="if(Number.isFinite(this.duration))$(\'lengthSec\').value=this.duration.toFixed(2)" src="/video/'+v+'"></video><p class=compact>Repite el mismo código seudónimo para los vídeos de un mismo paciente. Evita nombres, iniciales y números de historia.</p><form onsubmit="applyChange({op:\'meta\',v:'+v+',info:fields(event)})"><div class=grid>'+
  inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>'+submits('Guardar ficha'))
  const source=$('body').querySelector('select[name=origen]')
@@ -114,7 +114,7 @@ function outcome(x){
 }
 function humanResult(answer){
  const x=researchResult(answer)
- return '<td>'+outcome(x)+'</td><td>'+(x.code?label(x.code):'—')+'</td>'
+ return '<td>'+outcome(x)+'</td><td>'+(x.code?label(x.code):'—')+(answer?.descriptores?.length?'<small>'+answer.descriptores.map(d=>esc([d.nombre,d.lado,d.parte].filter(Boolean).join(' · '))).join(' → ')+'</small>':'')+'</td>'
 }
 function aiResult(run){
  const k=run?.code
@@ -135,7 +135,7 @@ function researchBank(t){
   }).join('')
   const human='<table class=peopleResults aria-label="Investigadores '+id(v)+'"><thead><tr><th rowspan=2 scope=col>Investigador</th><th colspan=2 scope=colgroup>1.ª sesión</th><th colspan=2 scope=colgroup>2.ª sesión</th></tr><tr>'+('<th scope=col>Crisis</th><th scope=col>Tipo ILAE 2025</th>').repeat(2)+'</tr></thead><tbody>'+(readers||'<tr><td colspan=5>Sin investigadores</td></tr>')+'</tbody></table>'
   const ai='<table class=aiResults aria-label="Determinaciones de IA '+id(v)+'"><thead><tr><th scope=col>N.º</th>'+systems.map(m=>'<th scope=col>'+m+'</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr><th scope=row>'+n+'</th>'+systems.map(m=>aiResult(runs.get([v,m,n].join(':')))).join('')+'</tr>').join('')+'</tbody></table>'
-  return '<section class=videoReport><div class=reportHead>'+thumbnail(v)+'<div><strong>'+id(v)+' · '+esc(c.filename||'Sin nombre')+'</strong><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(data.sources[ref?.source]||'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></section>'
+  return foldClip(c,'research')+'<div class=reportHead><div><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(data.sources[ref?.source]||'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></details>'
  }).join('')
 }
 function researchPage(){
@@ -268,7 +268,7 @@ function confirmRemoval(v){
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
  return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión y la fecha de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
- data.clips.map(c=>'<div class="line videoTitle">'+thumbnail(c.id)+'<div style="flex:1;min-width:190px;overflow-wrap:anywhere"><b>'+id(c.id)+'</b> · '+esc(c.filename||'Sin nombre')+'<br><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div>').join('')+
+ data.clips.map(c=>foldClip(c,'admin')+'<div class="line videoTitle"><div style="flex:1;min-width:190px;overflow-wrap:anywhere"><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
@@ -314,4 +314,14 @@ async function saveGrid(){
  const top=window.scrollY;const edits=document.querySelectorAll('.matrix select:not(:disabled),.matrix input');edits.forEach(x=>x.disabled=true)
  try{if(items.length)await post({op:'grid',items});await load();dirty.clear();render();window.scrollTo(0,top);notify('Determinaciones guardadas')}
  finally{edits.forEach(x=>x.disabled=false);busy=false}
+}
+
+const expandedClips=new Set()
+function foldClip(c,area){
+ const key=area+c.id
+ return '<details class=clipFold '+(expandedClips.has(key)?'open ':'')+'ontoggle="expandedClips[this.open?\'add\':\'delete\'](\''+key+'\')"><summary>'+thumbnail(c.id).replace('onclick="','onclick="event.preventDefault();event.stopPropagation();')+'<strong>'+id(c.id)+' · '+esc(c.filename||'Sin nombre')+'</strong></summary>'
+}
+function backupDialog(){
+ if(dirty.size)return notify('Guarda los cambios de IA antes de crear la copia.')
+ modal('<h2>Copia SQL para MySQL</h2><p>Incluye los datos guardados de estudio y pruebas, las cuentas con sus verificadores de contraseña y los catálogos. Guarda el archivo en un lugar protegido.</p><form method="post" action="/mysql" target="_blank" onsubmit="setTimeout(()=>{this.reset();document.getElementById(\'modal\').close()},100)"><input type=hidden name=token value="__TOKEN__"><label><input type=checkbox name=videos value=1 checked> Incluir los archivos de vídeo</label><p>Con vídeos, el SQL puede ocupar más del doble del tamaño del banco. Comprueba que termine con la marca FIN COPIA antes de importarlo.</p><label>Contraseña de administrador<input required type=password name=password autocomplete=current-password maxlength=128></label><div class=actions><button class=primary>Descargar SQL</button>'+cancel+'</div></form>')
 }

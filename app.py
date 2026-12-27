@@ -1,5 +1,6 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.9.9."""
-import research as rs
+"""Humanos vs IA · Servicio WSGI, versión 0.10.0."""
+import research as rs, mysql_copy
+from urllib.parse import parse_qs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -9,6 +10,7 @@ ROOT=Path(__file__).resolve().parent
 DEMO=False
 DATA=Path(os.environ.get('NEUROVIDEO_DATA',Path.home()/'NeuroVideo_Datos'))/'humanos_080'
 TYPES=json.loads((ROOT/'tipos.json').read_text())
+CATALOG=json.loads((ROOT/"descriptores.json").read_text())
 LABELS=dict(TYPES,NE='No epiléptico',IND='Indeterminado')
 GROUPS=['Neuropediatra','Pediatra general','Residente de pediatría']
 TOKEN=secrets.token_urlsafe(32)
@@ -318,7 +320,7 @@ def getstate(c,p,t,second=None,current=None):
         reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings where p=? and trial=?',(p,t))]
     for r in reads:r['answer']={'estado':r['answer']['estado']}
     people[0]['quota']=len(tasks)
-    return dict(demo=False,default_id=p,reader=True,trial=t,labels=LABELS,people=people,tasks=tasks,reads=reads,hidden=True,**current)
+    return dict(catalog=CATALOG,demo=False,default_id=p,reader=True,trial=t,labels=LABELS,people=people,tasks=tasks,reads=reads,hidden=True,**current)
 def sendfile(path,start,total):
     with path.open('rb') as f:
         f.seek(start)
@@ -327,9 +329,24 @@ def sendfile(path,start,total):
             if not b:break
             yield b
             total-=len(b)
+
+def validate_signs(a):
+    signs=a.get('descriptores',[])
+    require(type(signs)==list and len(signs)<=120,'Lista de descriptores incorrecta.')
+    if not signs:return
+    require(a.get('estado')=='LECTURA' and a.get('naturaleza')=='E' and str(a.get('codigo_ilae','')).startswith(('1','2')),'Descriptores no aplicables.')
+    seen=set()
+    for x in signs:
+        require(type(x)==dict and set(x)=={'grupo','nombre','lado','parte'} and all(type(v)==str for v in x.values()),'Descriptor incorrecto.')
+        g,n=x['grupo'],x['nombre']
+        key=(g,n if g!='Otros' else '')
+        require(key not in seen and (0<len(n.strip()) and len(n)<=250 if g=='Otros' else n in CATALOG['grupos'].get(g,[])),'Descriptor no válido o repetido.')
+        require(x['lado'] in ['']+CATALOG['lados'] and len(x['parte'])<=80,'Modificador no válido.')
+        seen.add(key)
+
 def application(env,respond):
     method=env['REQUEST_METHOD'];path=env['PATH_INFO']
-    headers=[('Cache-Control','no-store'),('Referrer-Policy','no-referrer'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','SAMEORIGIN'),('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'none'; object-src 'none'")]
+    headers=[('Cache-Control','no-store'),('Referrer-Policy','same-origin' if path=='/' else 'no-referrer'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','SAMEORIGIN'),('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'none'; object-src 'none'")]
     if ONLINE:headers.append(('Strict-Transport-Security','max-age=31536000'))
     def send(obj,mime='application/json',status=200):
         b=obj if type(obj)==bytes else json.dumps(obj,ensure_ascii=False).encode()
@@ -345,7 +362,7 @@ def application(env,respond):
                        env.get('HTTP_SEC_FETCH_DEST')=='document')
     if not public_navigation and env.get('HTTP_SEC_FETCH_SITE','none') not in ('same-origin','none'):
         return fail()
-    if method=='POST' and (env.get('HTTP_ORIGIN')!=ORIGIN or env.get('HTTP_X_LOCAL')!=TOKEN):return fail()
+    if method=='POST' and (env.get('HTTP_ORIGIN')!=ORIGIN or (path!='/mysql' and env.get('HTTP_X_LOCAL')!=TOKEN)):return fail()
     if method not in ('GET','POST'):return fail(405)
     try:
         if method=='GET' and path in ('/','/study.js'):
@@ -412,6 +429,18 @@ def application(env,respond):
                 length=end-start+1
                 respond(status,headers+[('Content-Type',{'mov':'video/quicktime','webm':'video/webm'}.get(row[0],'video/mp4')),('Content-Length',str(length)),('Accept-Ranges','bytes')])
                 return sendfile(file,start,length)
+            if path=='/mysql':
+                if p or not 0<n<2048:return fail()
+                form=parse_qs(env['wsgi.input'].read(n).decode())
+                if form.get('token')!=[TOKEN]:return fail()
+                user=c.execute('select * from accounts where id=? and person is null and active=1',(uid,)).fetchone()
+                if not user or (len(failed)>=60 and failed[-60]>now-60):return fail()
+                if not secrets.compare_digest(derive(form.get('password',[''])[0],user['salt']),user['verifier']):
+                    failed.append(now)
+                    return send('Contraseña incorrecta. Vuelve a Administración para intentarlo de nuevo.'.encode(),'text/plain; charset=utf-8',403)
+                name,stream=mysql_copy.prepare(c,DATA/'videos',form.get('videos')==['1'],LABELS,rs.ORIGINS,rs.SOURCES,CATALOG)
+                respond('200 OK',headers+[('Content-Type','application/sql'),('Content-Disposition',f'attachment; filename="{name}.sql"')])
+                return stream
             if not p and path.startswith('/upload/'):return send(upload(env['wsgi.input'],n,path.split('/')[-1],unquote(env.get('HTTP_X_VIDEO_NAME','')),env.get('HTTP_X_CODE'),env.get('HTTP_X_SOURCE')))
             require(path=='/api' and 0<n<25000000,'Solicitud no válida.')
             d=json.loads(env['wsgi.input'].read(n));op=d['op']
@@ -426,6 +455,7 @@ def application(env,respond):
             if p:
                 if op!='read' or (d.get('p'),d.get('trial'))!=(p,t):return fail()
                 require(current['stage'] in ('first','second'),'No hay una sesión abierta. Actualiza la página.')
+                validate_signs(d['answer'])
                 result=rs.follow_save(c,d,TYPES) if second else change(c,d)
             elif op=='reset_study':result=reset_study(c,sid,uid,d)
             elif op=='remove_clip':result=remove_clip(c,d)
@@ -469,7 +499,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.9.9',ORIGIN,flush=True)
+        print('Humanos vs IA 0.10.0',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

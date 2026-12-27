@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.9.9
+# Humanos vs IA · 0.10.0
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.9.9 desde 0.8.x o 0.9.0
+## Actualizar a 0.10.0 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las
@@ -63,3 +63,25 @@ La primera actualización cambia de 21 a 14 días el intervalo anterior.
 Otros valores configurados y fechas de apertura ya asignadas se conservan.
 El reinicio protegido de investigadores conserva los registros de ChatGPT,
 Gemini y Claude, incluido su historial, y restablece el intervalo a 14 días.
+
+## Versión 0.10.0
+
+Actualiza el contenido del repositorio incluyendo los dos archivos nuevos, `descriptores.json` y `mysql_copy.py`. Mantén el disco persistente y la misma ubicación de datos. No ejecutes el borrado de datos para actualizar.
+
+En las dos sesiones, al seleccionar un código de clase 1 o 2, aparece el bloque opcional de semiología de la tabla 2 de la traducción española de la ILAE 2025. Marca los signos por orden de aparición. Puedes indicar lado y región corporal por signo. Los fenómenos posictales se agrupan aparte y el texto libre se añade al final. Para registrar simultaneidad o repetición de un signo usa el texto libre. Si cambias a otra clase fuera de 1 y 2, se descarta la selección. Los registros antiguos no se modifican. El ZIP de análisis añade descriptores.csv cuando hay datos. La pregunta sobre reactividad conserva el campo interaccion y sus valores históricos. Revisa las fichas anteriores si el criterio de recogida de interacción era distinto.
+
+En Administración e Investigación, pulsa la cabecera de un vídeo para desplegar o plegar su contenido. Pulsa la miniatura para reproducirlo.
+
+## Copia SQL para MySQL 8
+
+En Administración, guarda los cambios pendientes, pulsa «Copia SQL para MySQL» y confirma con tu contraseña. Se incluyen ambas sesiones, datos de prueba, cuentas y verificadores, fichas, referencias, registros e historial de IA y catálogos. Se excluyen las sesiones de acceso y los secretos del servidor. Los vídeos se incluyen por defecto como bloques binarios codificados en hexadecimal. Desmarca la casilla para obtener solo los registros. Evita eliminar vídeos durante la descarga. El SQL contiene información sensible sin cifrar. Guárdalo en almacenamiento cifrado y con acceso restringido, fuera del repositorio.
+
+Antes de importar, verifica que el archivo termine con la línea `-- FIN COPIA`. Si falta, descarta esa descarga incompleta. Cada nueva descarga genera un nombre de base independiente con fecha y hora UTC y un sufijo aleatorio. Importa una sola vez cada archivo. Desde una terminal con el cliente de MySQL y una cuenta con permisos de creación e inserción, sustituye el usuario y el nombre del archivo en este ejemplo.
+
+```sh
+mysql -u usuario -p < humanos_ia_FECHA_HORA_SUFIJO.sql
+```
+
+El script ejecuta CREATE DATABASE IF NOT EXISTS y USE. No borra bases previas. En la base creada, comprueba que `SELECT * FROM copia_estado` devuelva una fila y que el total de archivos coincida con lo esperado. Las tablas readings y follow conservan las respuestas JSON originales. La tabla descriptores permite consultar los signos por investigador, vídeo, modalidad, sesión y orden. Para recuperar un vídeo, concatena los valores binarios de `SELECT contenido FROM video_bloques WHERE v=1 ORDER BY bloque` sustituyendo 1 por el identificador. Usa clips.ext como extensión y compara el SHA-256 con clips.digest.
+
+La copia es para consulta y recuperación de datos en MySQL. La aplicación sigue trabajando con SQLite. Para restaurar la aplicación directamente conserva también una copia del directorio de datos con el servicio detenido.

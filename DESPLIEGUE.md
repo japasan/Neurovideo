@@ -1,4 +1,4 @@
-# Comprobaciones de despliegue · 0.9.9
+# Comprobaciones de despliegue · 0.10.0
 
 ## Entorno
 
