@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.10.2."""
+"""Humanos vs IA · Servicio WSGI, versión 0.10.3."""
 import research as rs, mysql_copy
 from urllib.parse import parse_qs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
@@ -485,7 +485,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.10.2',ORIGIN,flush=True)
+        print('Humanos vs IA 0.10.3',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

@@ -1,4 +1,4 @@
-HUMANOS VS IA   ·   0.10.2
+HUMANOS VS IA   ·   0.10.3
 
 INICIO EN MAC
 Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
@@ -11,7 +11,7 @@ otro administrador activo para restablecerlas desde la interfaz.
 Cierra sesión y detén la aplicación con Control+C.
 
 DATOS
-La versión 0.10.2 conserva la carpeta humanos_080 de la serie 0.8.
+La versión 0.10.3 conserva la carpeta humanos_080 de la serie 0.8.
 Haz copia del directorio completo antes de actualizar. Las instalaciones
 nuevas empiezan con una cuenta de administración y el banco vacío.
 
@@ -73,7 +73,7 @@ Para internet utiliza README.md y render.yaml. No publiques
 bases, archivos de pacientes ni secretos en el repositorio. Validar primero
 con material sintético. Revisa antes el alojamiento y los controles con el centro.
 
-ACTUALIZACIÓN 0.10.2
+ACTUALIZACIÓN 0.10.3
 En Administración, al incorporar uno o varios vídeos, selecciona el código
 ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
 no epiléptico y es una opción interna del estudio. En Administración puedes editar la referencia. Los dictámenes históricos se
@@ -83,7 +83,7 @@ prioridad en el análisis y se exporta en videos.csv. Las cuentas de
 investigador no reciben la referencia. Los campos de experiencia se han
 retirado de los formularios y exportaciones sin borrar datos históricos.
 
-VERSIÓN 0.10.2
+VERSIÓN 0.10.3
 En Naturaleza del episodio elige Sí o No antes de puntuar. Sí habilita
 6–10 y No habilita 1–5. No valorable deja sin puntuación el episodio.
 Al cambiar la respuesta se descartan los datos incompatibles.
@@ -102,7 +102,7 @@ de baja aparecen si tienen alguna respuesta para el vídeo.
 La miniatura abre el reproductor. Para editar, eliminar o importar datos
 de IA mediante CSV, utiliza Administración.
 
-REINICIO DEL ESTUDIO · 0.10.2
+REINICIO DEL ESTUDIO · 0.10.3
 En Administración, Reset investigadores y valoraciones muestra un resumen.
 Para ejecutar el borrado definitivo introduce la contraseña de la cuenta
 administradora conectada y pulsa Confirmar reinicio definitivo. Cancelar
@@ -116,7 +116,7 @@ así como los registros completos de las tres IA y sus correcciones.
 Si hay dictámenes antiguos se conserva su código final, si existe.
 Actualizar el programa no ejecuta el reinicio.
 
-FUENTE DEL VÍDEO · 0.10.2
+FUENTE DEL VÍDEO · 0.10.3
 En Ficha técnica, Fuente permite seleccionar una sola de las 36 fuentes.
 La referencia completa aparece debajo. El campo puede quedar pendiente.
 Tipo de grabación permite elegir Vídeo o vEEG. En fichas antiguas,

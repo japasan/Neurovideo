@@ -182,14 +182,23 @@ function researchResult(answer){
 function outcome(x){
  return '<span class="outcome '+x.tone+'">'+x.status+'</span>'
 }
+function reportSigns(signs,empty){
+ if(!signs?.length)return '<td class="signColumn"><small>'+esc(empty)+'</small></td>'
+ return '<td class="signColumn"><ol>'+signs.map(d=>{
+  const detail=[d.lado,d.parte].filter(Boolean).join(' · ')
+  return '<li>'+esc(d.nombre)+(detail?'<small>'+esc(detail)+'</small>':'')+'</li>'
+ }).join('')+'</ol></td>'
+}
 function humanResult(answer){
  const x=researchResult(answer)
- return '<td>'+outcome(x)+'</td><td>'+(x.code?label(x.code):'—')+(answer?.descriptores?.length?'<small>'+answer.descriptores.map(d=>esc([d.nombre,d.lado,d.parte].filter(Boolean).join(' · '))).join(' → ')+'</small>':'')+'</td>'
+ const empty=!answer?'—':answer.naturaleza==='IND'?'No valorable':!/^[12]/.test(x.code)?'No procede':Array.isArray(answer.descriptores)?'Ninguno':'Sin registro'
+ return '<td class=decisionCol>'+outcome(x)+'</td><td>'+(x.code?label(x.code):'—')+'</td>'+reportSigns(answer?.descriptores,empty)
 }
 function aiResult(run){
  const k=run?.code
  const x=researchResult(k?{naturaleza:['NE','IND'].includes(k)?k:'E',codigo_ilae:k}:null)
- return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+(run?'<small>'+esc([run.day,run.hora].filter(Boolean).join(' '))+'</small><small>'+esc(signSummary(run))+'</small>':'')+'</td>'
+ const when=[run?.day,run?.hora].filter(Boolean).join(' · ')
+ return '<td>'+outcome(x)+(x.code?' <strong>'+esc(x.code)+'</strong><small>'+esc(data.labels[x.code])+'</small>':'')+(when?'<small>'+esc(when)+'</small>':'')+'</td>'+reportSigns(aiSigns(run),run?signState(run):'—')
 }
 function researchBank(t){
  if(!data.clips.length)return '<p class=empty>Incorpora vídeos desde Administración.</p>'
@@ -203,8 +212,8 @@ function researchBank(t){
    if(!p.active&&!a&&!b)return ''
    return '<tr><th scope=row>'+personName(p)+'<small>'+id(p.id,'I')+(p.active?'':' · Baja')+'</small></th>'+humanResult(a)+humanResult(b)+'</tr>'
   }).join('')
-  const human='<table class=peopleResults aria-label="Investigadores '+id(v)+'"><thead><tr><th rowspan=2 scope=col>Investigador</th><th colspan=2 scope=colgroup>1.ª sesión</th><th colspan=2 scope=colgroup>2.ª sesión</th></tr><tr>'+('<th scope=col>Crisis</th><th scope=col>Tipo ILAE 2025</th>').repeat(2)+'</tr></thead><tbody>'+(readers||'<tr><td colspan=5>Sin investigadores</td></tr>')+'</tbody></table>'
-  const ai='<table class=aiResults aria-label="Determinaciones de IA '+id(v)+'"><thead><tr><th scope=col>N.º</th>'+systems.map(m=>'<th scope=col>'+m+'</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr><th scope=row>'+n+'</th>'+systems.map(m=>aiResult(runs.get([v,m,n].join(':')))).join('')+'</tr>').join('')+'</tbody></table>'
+  const human='<table class=peopleResults aria-label="Investigadores '+id(v)+'"><thead><tr><th rowspan=2 scope=col>Investigador</th><th colspan=3 scope=colgroup>1.ª sesión</th><th colspan=3 scope=colgroup>2.ª sesión</th></tr><tr>'+('<th scope=col>Crisis</th><th scope=col>Tipo ILAE 2025</th><th scope=col>Descriptores</th>').repeat(2)+'</tr></thead><tbody>'+(readers||'<tr><td colspan=7>Sin investigadores</td></tr>')+'</tbody></table>'
+  const ai='<table class=aiResults aria-label="Determinaciones de IA '+id(v)+'"><thead><tr><th rowspan=2 scope=col>N.º</th>'+systems.map(m=>'<th colspan=2 scope=colgroup>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th scope=col>Crisis y tipo ILAE</th><th scope=col>Descriptores</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr><th scope=row>'+n+'</th>'+systems.map(m=>aiResult(runs.get([v,m,n].join(':')))).join('')+'</tr>').join('')+'</tbody></table>'
   return foldClip(c,'research')+'<div class=reportHead><div><small>Referencia · '+label(ref?.code||oldCode(v))+'</small><small>'+esc(data.sources[ref?.source]||'Procedencia pendiente')+'</small></div></div><div class=reportTables><div class=scroll>'+human+'</div><div class=scroll>'+ai+'</div></div></details>'
  }).join('')
 }
@@ -212,7 +221,7 @@ function researchPage(){
  const t=selectedMode()
  return title('Investigación','Consulta las valoraciones de cada vídeo y su diagnóstico de referencia.',modes())+
  '<article><h2>Progreso por sesión</h2>'+table('Investigador|1.ª sesión|2.ª sesión',active().map(p=>'<tr><td>'+personName(p)+'</td>'+sessionProgress(p,t)+'</tr>').join(''),'Sin investigadores activos.')+'</article>'+
- '<article><div class=line><h2>Banco de vídeos</h2>'+button('Actualizar resultados','go(4)')+'</div><p>Valoraciones de '+(t?'pruebas':'estudio')+' por investigador. Las cinco consultas de cada IA son comunes a ambos modos. Pulsa la miniatura para reproducir el vídeo.</p>'+researchBank(t)+'</article>'
+ '<article><div class=line><h2>Banco de vídeos</h2>'+button('Actualizar resultados','go(4)')+'</div>'+researchBank(t)+'</article>'
 }
 function analysisPage(){
  return title('Análisis de concordancia','La primera lectura y la primera ejecución de cada IA forman el análisis principal.',modes())+
