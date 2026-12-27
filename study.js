@@ -31,7 +31,7 @@ function metaForm(v){
  const a=data.meta[v]||{},yn=['Sí','No','No valorable']
  const selections=[['sexo','Sexo',['Femenino','Masculino','Otro / no consta']],['tipo_grabacion','Tipo de grabación',['Vídeo','vEEG']],['inicio','Inicio registrado',yn],['final','Final registrado',yn],['cara','Visibilidad facial',['Completa','Parcial','Ausente']],['cuerpo','Visibilidad corporal',['Completa','Parcial','Ausente']],['audio','Audio disponible',yn],['interaccion','¿Reactivo a estímulos durante la crisis?',yn],['calidad','Calidad de imagen',['Buena','Aceptable','Deficiente']]]
  modal('<h2>Ficha técnica · '+id(v)+'</h2><video controls preload="metadata" style="max-height:24vh" onloadedmetadata="if(Number.isFinite(this.duration))$(\'lengthSec\').value=this.duration.toFixed(2)" src="/video/'+v+'"></video><p class=compact>Repite el mismo código seudónimo para los vídeos de un mismo paciente. Evita nombres, iniciales y números de historia.</p><form onsubmit="applyChange({op:\'meta\',v:'+v+',info:fields(event)})"><div class=grid>'+
- inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>' +submits('Guardar ficha')+'<div id=aiPanelHost>'+runPanel(v)+'</div>')
+ inputField('paciente','Código del paciente',a.paciente,'maxlength=32 pattern="[a-zA-Z0-9_\\-]+"')+inputField('meses','Edad en meses cumplidos',a.meses,'type=number min=0 max=215')+inputField('duracion','Duración en segundos',a.duracion,'id=lengthSec type=number min=0 step=0.01')+selections.map(([k,t,opts])=>(k==='tipo_grabacion'?originField(a.origen):'')+selectField(k,t,opts,a[k])).join('')+'</div>' +submits('Guardar ficha'))
  const source=$('body').querySelector('select[name=origen]')
  const update=()=>{$('originCitation').textContent=data.origins[source.value]?.reference||'Selecciona una única fuente del vídeo.'}
  source.onchange=update
@@ -47,15 +47,13 @@ function signSummary(r){
  const names=aiSigns(r).map(x=>[x.nombre,x.lado,x.parte].filter(Boolean).join(' · '))
  return names.length?names.join(' → '):signState(r)
 }
-function runPanel(v){
- return '<div class=aiPanel><h3>Descriptores de IA · Tabla 2</h3><p>Elige una consulta para registrar su fecha, hora y respuesta. Cada consulta se guarda por separado.</p>'+
- systems.map((m,i)=>'<div class=aiSeries><b>'+m+'</b>'+[1,2,3,4,5].map(n=>{
-  const r=runAt(v,m,n),count=aiSigns(r).length
-  return '<button type=button onclick="models('+[v,i,n].join(',')+')" class="'+(r?'filled':'')+'" title="'+esc(signSummary(r))+'">'+n+'.ª<small>'+esc(r?.day||'Sin fecha')+' '+esc(r?.hora||'')+'</small><small>'+(count?count+' descrip.':r?signState(r):'Sin registrar')+'</small></button>'
- }).join('')+'</div>').join('')+'</div>'
+function descriptorCell(v,i,n){
+ const r=runAt(v,systems[i],n),count=aiSigns(r).length
+ const status=count?count+' seleccionado'+(count===1?'':'s'):r?signState(r):'Sin registrar'
+ return '<td colspan=4><button type=button aria-label="Descriptores · '+id(v)+' · '+systems[i]+' · Consulta '+n+'" onclick="models('+[v,i,n].join(',')+')"><strong>Descriptores</strong><span>'+esc(status)+'</span></button>'+(count?'<small>'+esc(signSummary(r))+'</small>':'')+'</td>'
 }
 function models(v,i,n){
- if(busy||dirty.size)return $('modal').open?$('err').textContent='Guarda primero los cambios de la tabla de IA.':notify('Guarda primero los cambios de la tabla de IA.')
+ if(busy||dirty.size)return notify('Guarda primero los cambios de la tabla de IA.')
  const model=systems[i],r=runAt(v,model,n),cat=data.catalog,dlg=$('aiDialog')
  const list=Object.entries(cat.grupos).flatMap(([grupo,items])=>items.map(nombre=>({grupo,nombre})))
  const chosen=aiSigns(r)
@@ -124,7 +122,6 @@ function models(v,i,n){
    await post(payload);await load()
    const top=window.scrollY
    render();window.scrollTo(0,top)
-   if($('aiPanelHost'))$('aiPanelHost').innerHTML=runPanel(v)
    dlg.close();notify(model+' · Consulta '+n+' guardada')
   }catch(err){$('aiError').textContent=err.message}
   finally{busy=false;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
@@ -340,13 +337,13 @@ function confirmRemoval(v){
 }
 function bank(){
  if(!data.clips.length)return '<p class=empty>Banco vacío. Incorpora vídeos para iniciar las lecturas.</p>'
- return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión, la fecha y la hora de cada consulta debajo de sus puntuaciones.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
- data.clips.map(c=>foldClip(c,'admin')+'<div class="line videoTitle"><div style="flex:1;min-width:190px;overflow-wrap:anywhere"><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=2>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
+ return '<div class="line bankTop"><div><b>Determinaciones de IA</b><small>5 por modelo y vídeo · Epilepsia 1–10 · Código 0–5 · NV = información visual insuficiente. Registra la versión, la fecha y la hora de cada consulta debajo de sus puntuaciones. Pulsa Descriptores para registrar la respuesta de cada consulta.</small></div><div class=actions><span id=pending role=status></span>'+button('Plantilla IA','templateCSV()')+'<input hidden type=file id=batch accept=".csv" onchange="batchAI(this)">'+button('Importar IA desde CSV',"$('batch').click()")+button('Guardar cambios IA','saveGrid()','primary')+'</div></div>'+
+ data.clips.map(c=>foldClip(c,'admin')+'<div class="line videoTitle"><div style="flex:1;min-width:190px;overflow-wrap:anywhere"><small>Estudio · 1.ª sesión: '+c.reviews[0][0]+' · 2.ª sesión: '+c.reviews[0][1]+'</small>'+refCell(c.id)+'</div><div class=actions>'+button('Ver','preview('+c.id+')')+button('Editar nombre','renameClip('+c.id+')')+button('Ficha técnica','metaForm('+c.id+')')+removeButton(c.id)+'</div></div><div class=scroll><table class=matrix><thead><tr><th rowspan=2>N.º</th>'+systems.map(m=>'<th class=model colspan=4>'+m+'</th>').join('')+'</tr><tr>'+systems.map(()=>'<th>Crisis epiléptica</th><th>Seguridad epilepsia</th><th>Código crisis ILAE</th><th>Seguridad código</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5].map(n=>'<tr class=determination><th rowspan=3>'+n+'</th>'+systems.map((m,i)=>cells(c.id,i,n)).join('')+'</tr><tr class=metadata>'+systems.map((m,i)=>runDetails(c.id,i,n)).join('')+'</tr><tr class=descriptorRow>'+systems.map((m,i)=>descriptorCell(c.id,i,n)).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
  '<p class=tip>Registro manual. Los vídeos no se envían a proveedores de IA. Los campos vacíos son datos pendientes.</p>'
 }
 function runDetails(v,i,n){
  const key=v+'_'+i+'_'+n,r=runAt(v,systems[i],n)
- const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label>'+(suffix==='x'?'<label>Hora local<input type=time id="r'+key+'h" value="'+esc(r?.hora||'')+'" oninput="gridEdit(\''+key+'\',\'h\')"></label>':'')+(suffix==='y'?button('Descriptores · '+(aiSigns(r).length||signState(r)),'models('+[v,i,n].join(',')+')'):'')+'</td>'
+ const field=(suffix,title,type,value)=>'<td colspan=2><label>'+title+'<input type="'+type+'" maxlength=120 aria-label="'+id(v)+' '+systems[i]+' '+n+' '+title+'" id="r'+key+suffix+'" value="'+esc(value??'')+'" oninput="gridEdit(\''+key+'\',\''+suffix+'\')"></label>'+(suffix==='x'?'<label>Hora local<input type=time id="r'+key+'h" value="'+esc(r?.hora||'')+'" oninput="gridEdit(\''+key+'\',\'h\')"></label>':'')+'</td>'
  return field('x','Versión','text',r?.version)+field('y','Fecha de consulta','date',r?.day)
 }
 function cells(v,i,n){

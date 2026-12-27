@@ -35,7 +35,7 @@ def ai_fields(c,key,z,d,prev,day):
     status=d.get('estado_descriptores',old.get('estado_descriptores') or 'Pendiente')
     signs=d.get('descriptores',json.loads(old.get('descriptores') or '[]'))
     if not eligible:
-        check(not signs and status not in ('Registrados','Ninguno'),'Revisa los descriptores en la ficha técnica antes de cambiar de clase.')
+        check(not signs and status not in ('Registrados','Ninguno'),'Revisa los descriptores en el Banco de vídeos antes de cambiar de clase.')
         status='No procede' if z!='IND' else 'No valorable'
     elif 'estado_descriptores' not in d and not str(old.get('code','')).startswith(('1','2')):
         status='Pendiente'
