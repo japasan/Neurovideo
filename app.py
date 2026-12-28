@@ -1,4 +1,4 @@
-"""Humanos vs IA · Servicio WSGI, versión 0.10.4."""
+"""Humanos vs IA · Servicio WSGI, versión 0.10.5."""
 import research as rs, mysql_copy
 from urllib.parse import parse_qs
 import csv, io, json, os, random, re, secrets, sqlite3, sys, threading, webbrowser, hashlib
@@ -38,6 +38,8 @@ def init():
         columns={r[1] for r in c.execute('pragma table_info(clips)')}
         for col in ('claude','cver','filename'):
             if col not in columns:c.execute(f"alter table clips add column {col} text default ''")
+        if 'complete' not in columns:
+            c.execute('alter table clips add column complete integer not null default 0 check(complete in (0,1))')
         rs.init(c)
         c.execute('create table if not exists release_results(p integer primary key references people)')
         c.executescript("""
@@ -145,7 +147,7 @@ def assign(c,p,reset=False):
         if ids:schedule(c,p,t)
 
 def state(c):
-    return dict(catalog=CATALOG,days=days(c),stages={i:stage(c,i,0) for i, in c.execute('select id from people')},admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
+    return dict(catalog=CATALOG,days=days(c),stages={i:stage(c,i,0) for i, in c.execute('select id from people')},admins=rows(c,'select id,username,active from accounts where person is null order by username'),released=[r[0] for r in c.execute("select p from release_results")],**rs.metadata(c),demo=DEMO,default_id=0,people=rows(c,'select people.*,accounts.username from people join accounts on accounts.person=people.id order by surname,name'),clips=rows(c,'select id,gpt,gem,gver,mver,claude,cver,filename,complete from clips order by id'),tasks=rows(c,'select * from tasks order by p,ord'),reads=[dict(r,answer=json.loads(r['answer'])) for r in rows(c,'select * from readings order by stamp desc')],labels=LABELS,groups=GROUPS)
 def txt(d,k,n=120):
     s=d[k];require(isinstance(s,str) and 0<len(s.strip())<=n,'Revisa los campos obligatorios.');return s.strip()
 def change(c,d):
@@ -172,6 +174,11 @@ def change(c,d):
         n=d['days']
         require(type(n)==int and 0<=n<=365,'Indica un número entero de 0 a 365 días.')
         c.execute('update protocol set days=? where id=1',(n,))
+    elif op=='completion':
+        flag=d.get('complete')
+        require(type(flag) is bool,'Estado no válido.')
+        require(c.execute('update clips set complete=? where id=?',(int(flag),v)).rowcount,'Vídeo no encontrado.')
+        return {'complete':flag}
     elif op=='rename':
         require(c.execute('update clips set filename=? where id=?',(txt(d,'filename',512),v)).rowcount,'Vídeo no encontrado.')
     elif op=='clear':
@@ -485,7 +492,7 @@ if __name__=='__main__':
     init()
     with make_server('127.0.0.1',0,application,server_class=Local,handler_class=Quiet) as server:
         ORIGIN='http://127.0.0.1:'+str(server.server_port)
-        print('Humanos vs IA 0.10.4',ORIGIN,flush=True)
+        print('Humanos vs IA 0.10.5',ORIGIN,flush=True)
         if FIRST_LOGIN:print('Usuario inicial:',ADMIN_USER,'\nContraseña inicial:',ADMIN_KEY,'\nGuárdala ahora. Solo se muestra una vez.',flush=True)
         else:print('Usa tu usuario y contraseña habituales de la versión 0.8.',flush=True)
         threading.Timer(.6,webbrowser.open,args=[ORIGIN]).start()

@@ -1,4 +1,4 @@
-# Humanos vs IA · 0.10.4
+# Humanos vs IA · 0.10.5
 
 Aplicación de investigación pediátrica con servidor Python, Gunicorn y SQLite. GitHub almacena el código y Render ejecuta el servicio web. El paquete no contiene datos del estudio.
 
@@ -40,7 +40,7 @@ Si ya habías desplegado la 0.8.0, crear un servicio nuevo no transfiere los dat
 
 En Mac, utiliza Iniciar.command. Para Windows, Iniciar.bat. El usuario inicial y la contraseña de una instalación local nueva se muestran en Terminal. Se conserva la base local de la versión 0.8.0 si existe. Consulta [LEEME.txt](LEEME.txt) para el funcionamiento de la aplicación.
 
-## Actualizar a 0.10.4 desde 0.8.x o 0.9.0
+## Actualizar a 0.10.5 desde 0.8.x o 0.9.0
 
 Haz una copia de la base de datos y los vídeos. Actualiza el código del
 repositorio y despliega en el mismo servicio conservando el disco y las
@@ -64,7 +64,7 @@ Otros valores configurados y fechas de apertura ya asignadas se conservan.
 El reinicio protegido de investigadores conserva los registros de ChatGPT,
 Gemini y Claude, incluido su historial, y restablece el intervalo a 14 días.
 
-## Descriptores de IA · 0.10.4
+## Descriptores de IA · 0.10.5
 
 En Administración → Banco de vídeos, despliega el vídeo. Cada una de las cinco consultas de ChatGPT, Gemini y Claude tiene un botón Descriptores debajo de la fecha. Guarda primero los cambios pendientes de la tabla. Pulsa Descriptores, selecciona los signos y pulsa Guardar consulta. La tabla muestra los términos en el orden registrado. La ficha técnica queda reservada para los datos del vídeo. Las consultas se realizan manualmente fuera de la aplicación.
 
@@ -96,7 +96,7 @@ El script ejecuta CREATE DATABASE IF NOT EXISTS y USE. No borra bases previas. E
 
 La copia es para consulta y recuperación de datos en MySQL. La aplicación sigue trabajando con SQLite. Para restaurar la aplicación directamente conserva también una copia del directorio de datos con el servicio detenido.
 
-## Análisis en 0.10.4
+## Análisis en 0.10.5
 
 Los apartados respetan el modo estudio o prueba y la selección de vídeos. Para comparar fuentes, elige Todo o un filtro que conserve ambos grupos. El filtro adicional de vEEG restringe las referencias usadas para evaluar aciertos. La opción de remuestreo está desactivada inicialmente.
 
@@ -113,3 +113,9 @@ La fuente 001 identifica los vídeos propios. El otro grupo incluye todas las de
 Cada vídeo con referencia válida y respuesta aporta un acierto o fallo por IA en la primera consulta. Se considera acierto la coincidencia del código exacto o de NE. IND es un fallo y las consultas ausentes se excluyen. La naturaleza agrupa los códigos epilépticos. La comparación humana promedia aciertos por vídeo y la ventaja de cada IA se calcula solo donde existen ambas valoraciones. La diferencia se expresa como otros menos propios, en puntos porcentuales. La tabla de diagnósticos comunes pondera por igual cada código presente en ambos grupos para esa IA. El resto de diferencias de composición puede persistir.
 
 El IC percentil del 95 % remuestrea pacientes con todos sus vídeos, conservando juntos los que aparecen en ambas fuentes. Se requieren al menos dos unidades por grupo y un 90 % de réplicas válidas. Con pocos pacientes los intervalos pueden ser inestables o degenerados. Completa los códigos de paciente antes de interpretar el contraste. Comprueba también las versiones, la cobertura de respuestas, los no valorables y los resultados de las cinco consultas completas. El Jaccard humano–IA indica acuerdo, sin asumir que el humano sea la referencia. El ZIP incluye comparacion_fuentes.csv cuando hay primeras consultas.
+
+## Versión 0.10.5
+
+En Editar referencia, selecciona Sí para elegir un tipo ILAE o No para guardar NE. La procedencia se conserva en ambos casos.
+
+El aviso de cada miniatura indica el estado manual de la información. Los vídeos nuevos y los que aún no se han marcado empiezan en amarillo. Pulsa para alternar entre amarillo con exclamación (incompleta) y verde con marca de verificación (completa). El estado se guarda al instante y es compartido por los administradores. No realiza una validación automática ni modifica las valoraciones.

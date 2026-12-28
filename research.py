@@ -568,8 +568,12 @@ def metrics(c,t,types,B=0,subset='Todo',strong=False):
             row.extend([len(pairs),pct(avg(pairs))])
         bytype.append(row)
     table('Acuerdo exacto por tipo adjudicado','Código|Tipo|Vídeos|Pares CC|CC|Pares IA|IA|Pares mixtos|Mixtos',bytype)
+    complete=dict(c.execute('select id,complete from clips'))
+    def crisis(v):
+        z=info['diagnoses'].get(v,{}).get('code') or reference(votes[v])
+        return 'No' if z=='NE' else 'Sí' if istype(z) else ''
     exports={'lecturas':hum,'asignaciones':[dict(video=v,lector=H[p]) for p,v in c.execute('select p,v from tasks') if v in vids],'segunda_sesion':fl,'comparaciones':raw,'consensos':bycase,
-        'videos':[dict(video=v,**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
+        'videos':[dict(video=v,crisis_epileptica=crisis(v),informacion_completa='Sí' if complete[v] else 'No',**md.get(v,{}),referencia_origen=ORIGINS.get(md.get(v,{}).get('origen'),{}).get('reference',''),codigo_referencia=info['diagnoses'].get(v,{}).get('code') or reference(votes[v]),procedencia_diagnostico=SOURCES.get(info['diagnoses'].get(v,{}).get('source'),'Pendiente')) for v in vids],
         'ia':[r for r in info['runs'] if r['v'] in vids],'expertos':[r for r in info['votes'] if r['v'] in vids],
         'correcciones_ia':[r for r in rows(c,'select * from history') if r['v'] in vids]}
     exports['descriptores_ia']=[dict(video=r['v'],modelo=r['model'],consulta=r['n'],fecha=r['day'],orden=j,**x)

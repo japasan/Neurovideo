@@ -1,0 +1,128 @@
+HUMANOS VS IA   ·   0.10.5
+
+INICIO EN MAC
+Descomprime el ZIP en una carpeta nueva. Abre Iniciar.command o ejecuta
+python3 app.py en esa carpeta (Python 3.9 o posterior). En Windows, usa
+Iniciar.bat. Deja abierta la ventana de Terminal durante el uso.
+La primera vez, Terminal muestra el usuario admin y una contraseña aleatoria.
+Guárdala en un gestor de contraseñas. Solo se muestra al crear la base.
+Accede y utiliza Cambiar contraseña. Si pierdes las credenciales se necesita
+otro administrador activo para restablecerlas desde la interfaz.
+Cierra sesión y detén la aplicación con Control+C.
+
+DATOS
+La versión 0.10.5 conserva la carpeta humanos_080 de la serie 0.8.
+Haz copia del directorio completo antes de actualizar. Las instalaciones
+nuevas empiezan con una cuenta de administración y el banco vacío.
+
+CUENTAS
+Los administradores crean investigadores y otros administradores, actualizan
+usuarios, restablecen contraseñas y desactivan cuentas. Los administradores
+no se cuentan como investigadores. Cada investigador tiene un usuario único
+de 3 a 48 caracteres y una contraseña de 6 a 128 caracteres. Los usuarios
+no distinguen mayúsculas de minúsculas. Se aceptan letras a–z, números,
+punto, guion y guion bajo, empezando por una letra o un número.
+La contraseña se guarda como verificador con sal individual. Dejarla en
+blanco en una edición conserva la existente. Cambiar credenciales o dar de
+baja cierra las sesiones de la cuenta afectada. Las sesiones duran 4 horas.
+Entrar como investigador desde administración sustituye la sesión actual.
+Cierra sesión y vuelve a entrar con tu propio usuario para administrar.
+
+VÍDEOS Y LECTURAS
+Sube preferiblemente vídeos MP4 H.264 codificados sin datos identificativos.
+Cada archivo se compara por su contenido completo mediante SHA-256 antes de
+incorporarlo, aunque haya cambiado de nombre. El programa indica el código
+del duplicado. Una nueva compresión, un recorte o cambios de metadatos pueden
+generar un archivo distinto. No se comparan pacientes ni escenas similares.
+
+La segunda sesión se abre automáticamente para cada participante al
+transcurrir el plazo desde el cierre del último caso de su primera sesión.
+En Administración puedes ajustar la espera de 0 a 365 días. Por defecto
+son 14 días de 24 horas. Los cambios respetan las fechas ya asignadas.
+Las pruebas usan cero días. Se muestra la fecha de apertura. La pantalla en espera comprueba la apertura cada 15 segundos
+mientras esté visible. Si caduca el acceso, vuelve a identificarte.
+
+La lista de vídeos permanece oculta durante la espera y al terminar.
+Se cuentan como cerrados los casos excluidos por reconocimiento.
+
+Cada sesión incluye todos los vídeos en orden aleatorio por persona.
+La segunda utiliza códigos distintos y no muestra ayuda de IA. Cada
+respuesta enviada se cierra. Se conservan las exclusiones por reconocimiento
+y las respuestas históricas. Los casos excluidos cuentan como cerrados
+en el progreso, pero no como valoraciones clínicas del banco.
+
+Se recomienda terminar de cargar el banco antes de iniciar la recogida.
+Añadir vídeos puede reordenar los pendientes e incorpora esos vídeos a
+ambas sesiones. Al añadir vídeos se reabre la primera sesión para esos
+casos. Tras cerrarlos se recalcula la fecha desde el último cierre. Si ya
+se comenzó la segunda se retoma sin otra espera. Se conservan las respuestas.
+
+CLASIFICACIÓN ILAE 2025
+Todas las opciones aparecen juntas. Pulsa una vez en el código o en su
+denominación para seleccionarlo. Los encabezados con código se pueden
+elegir directamente. Al cambiar de código se reinicia la confianza.
+Puedes enviar tu clasificación en cualquier momento. No es obligatorio
+ver el vídeo completo si no lo necesitas.
+
+Para cada IA guarda sus cinco determinaciones, versión y fecha. No se envían
+vídeos a proveedores de IA. La primera determinación se utiliza en el
+análisis principal. En Análisis se pueden exportar las tablas y registros.
+
+Para internet utiliza README.md y render.yaml. No publiques
+bases, archivos de pacientes ni secretos en el repositorio. Validar primero
+con material sintético. Revisa antes el alojamiento y los controles con el centro.
+
+ACTUALIZACIÓN 0.10.5
+En Administración, al incorporar uno o varios vídeos, selecciona el código
+ILAE 2025 y la procedencia de cada diagnóstico. NE identifica un episodio
+no epiléptico y es una opción interna del estudio. En Administración puedes editar la referencia. Los dictámenes históricos se
+conservan. Si existe un código adjudicado se propone al completar la ficha.
+Confirma la procedencia en los vídeos antiguos. La nueva referencia tiene
+prioridad en el análisis y se exporta en videos.csv. Las cuentas de
+investigador no reciben la referencia. Los campos de experiencia se han
+retirado de los formularios y exportaciones sin borrar datos históricos.
+
+VERSIÓN 0.10.5
+En Naturaleza del episodio elige Sí o No antes de puntuar. Sí habilita
+6–10 y No habilita 1–5. No valorable deja sin puntuación el episodio.
+Al cambiar la respuesta se descartan los datos incompatibles.
+
+En Administración, Eliminar vídeo muestra los recuentos
+de ambas sesiones y de IA. La confirmación definitiva borra la copia del
+servidor, la ficha, el diagnóstico de referencia y todos los registros
+asociados, incluidas las pruebas. Solo puede hacerlo un administrador.
+Revisa los datos antes de confirmar. La acción es irreversible.
+
+INVESTIGACIÓN · BANCO DE VÍDEOS
+Cada vídeo muestra una fila por investigador y una columna por IA con
+cinco consultas numeradas. El selector Estudio / Pruebas filtra las
+lecturas humanas. Los registros de IA son comunes. Los investigadores
+de baja aparecen si tienen alguna respuesta para el vídeo.
+La miniatura abre el reproductor. Para editar, eliminar o importar datos
+de IA mediante CSV, utiliza Administración.
+
+REINICIO DEL ESTUDIO · 0.10.5
+En Administración, Reset investigadores y valoraciones muestra un resumen.
+Para ejecutar el borrado definitivo introduce la contraseña de la cuenta
+administradora conectada y pulsa Confirmar reinicio definitivo. Cancelar
+cierra la ventana sin borrar datos. Guarda una copia si necesitas el historial.
+
+Se eliminan investigadores, cuentas de investigador, asignaciones, lecturas
+humanas de estudio y de prueba y fechas de apertura.
+Se cierran las demás sesiones y el intervalo vuelve a 14 días. Se conservan
+los administradores, archivos de vídeo, fichas y referencias diagnósticas,
+así como los registros completos de las tres IA y sus correcciones.
+Si hay dictámenes antiguos se conserva su código final, si existe.
+Actualizar el programa no ejecuta el reinicio.
+
+FUENTE DEL VÍDEO · 0.10.5
+En Ficha técnica, Fuente permite seleccionar una sola de las 36 fuentes.
+La referencia completa aparece debajo. El campo puede quedar pendiente.
+Tipo de grabación permite elegir Vídeo o vEEG. En fichas antiguas,
+Domiciliario se muestra como Vídeo y Vídeo-EEG como vEEG. Otro queda
+pendiente de selección. La procedencia del diagnóstico se sigue registrando por separado.
+En Análisis puedes filtrar por fuente. En videos.csv se incluyen el código
+de origen y referencia_origen. Importa el código como texto en Excel para
+conservar los ceros iniciales.
+
+Consulta README.md para los descriptores de la tabla 2 y las instrucciones de copia SQL para MySQL.

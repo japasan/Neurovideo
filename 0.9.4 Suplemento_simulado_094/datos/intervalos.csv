@@ -1,0 +1,19 @@
+﻿Variable;Grupo;Estimación;IC inferior;IC superior
+Sensibilidad;Clínicos;85,63;81,41;89,37
+Sensibilidad;IA;83,5;78,1;88,27
+Sensibilidad;Diferencia en puntos;2,13;-3,37;7,78
+Especificidad;Clínicos;84,03;76,59;90,78
+Especificidad;IA;86,52;76,81;94,25
+Especificidad;Diferencia en puntos;-2,49;-12,07;7,75
+ILAE;Clínicos;57,93;51,12;64,54
+ILAE;IA;53,33;45,78;60,94
+ILAE;Diferencia en puntos;4,59;-3,93;13,15
+Global;Clínicos;65,05;59,39;70,56
+Global;IA;63,0;56,33;69,67
+Global;Diferencia en puntos;2,05;-4,81;8,96
+ILAE con EX;Clínicos;57,43;50,56;64,06
+ILAE con EX;IA;53,33;45,78;60,94
+ILAE con EX;Diferencia en puntos;4,1;-4,56;12,81
+ILAE sin IND;Clínicos;60,18;53,52;66,67
+ILAE sin IND;IA;54,37;46,73;62,04
+ILAE sin IND;Diferencia en puntos;5,81;-2,65;14,66

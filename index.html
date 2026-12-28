@@ -62,9 +62,24 @@ button.resetStudy:hover{background:#911b27}button.resetStudy:disabled{opacity:.6
 .matrix .descriptorRow button:hover{background:#dff4ef}
 .matrix .descriptorRow small{display:block;text-align:left;overflow-wrap:anywhere;margin-top:6px;line-height:1.45}
 .analysisGroup h2{color:#11665f;margin-bottom:8px}.analysisGroup p{max-width:100ch;line-height:1.55}.analysisGroup .studyBlock summary{font-weight:700}.analysisGroup .scroll{overflow:auto;max-height:62vh}.analysisGroup thead th{position:sticky;top:0;z-index:1}.analysisGroup td{font-variant-numeric:tabular-nums}
+.clipFold summary .completeness{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:0;border-radius:50%;border:2px solid #d5a415;background:#ffe279;color:#674600;margin:0;font:800 23px/1 system-ui}
+.clipFold summary .completeness[aria-pressed=true]{background:#91e4b7;border-color:#228552;color:#06482d}
+.clipFold summary .completeness:hover{box-shadow:0 0 0 3px #15304a25}
+.clipFold summary .completeness:focus-visible{outline:3px solid #174b7e;outline-offset:3px}
+.episodeChoice{border:0;padding:0;margin:16px 0}
+.episodeChoice legend{font-weight:700;margin-bottom:9px}
+.episodeChoice label{display:inline-block;position:relative;margin:0 10px 0 0;cursor:pointer}
+.episodeChoice input{position:absolute;opacity:0;width:1px;height:1px}
+.episodeChoice span{display:inline-block;min-width:100px;border:1px solid #9db8c0;border-radius:8px;padding:10px 20px;text-align:center;background:white;color:#143548}
+.episodeChoice input:checked+span{color:white;background:#067166;border-color:#067166}
+.episodeChoice input:focus-visible+span{outline:3px solid #205889;outline-offset:3px}
+#diagnosis [hidden]{display:none}
+#diagnosis .actions{margin-top:16px}
+#refType{margin-bottom:14px}
+@media(max-width:540px){.clipFold summary{gap:8px;padding:8px}.clipFold summary .thumb{width:74px;height:52px}.clipFold summary strong{font-size:14px}}
 </style>
-<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.10.4</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
-<main id=main></main><footer>Versión 0.10.4</footer>
+<header><div class=wrap><div class=bar><div class=brand><svg width=46 height=46 viewBox="0 0 46 46"><path d="M5 24H13L17 14L21 34L26 8L30 28L33 24H41" stroke="#77efdb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div>Humanos vs IA para clasificar crisis epilépticas <span class=version>v0.10.5</span><small id="who"></small></div></div><div class=mode id=mode></div></div><nav id=nav></nav></div></header>
+<main id=main></main><footer>Versión 0.10.5</footer>
 <dialog id=aiDialog></dialog><dialog id=modal><div id=body></div><p id=err role=alert></p></dialog><div role=status hidden id=toast></div>
 <script>
 const $=id=>document.getElementById(id),esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
@@ -79,7 +94,7 @@ async function request(path,body,extra={}){
  let a=await r.json();if(!r.ok)throw Error(a.error);return a
 }
 async function load(){data=await request('/state');if(data.locked)return;admin=!data.reader;if(!admin){trial=data.trial;pid=data.default_id;if(tab==3)tab=0}if(data.demo)showTests=1;if(!me()?.active)pid=person(data.default_id)?.active?data.default_id:(active()[0]?.id||0)}
-async function post(d){if(dirty.size&&!['grid','logout','key'].includes(d.op))throw Error('Guarda primero las determinaciones de IA.');return request('/api',JSON.stringify(d))}
+async function post(d){if(dirty.size&&!['grid','logout','key','completion'].includes(d.op))throw Error('Guarda primero las determinaciones de IA.');return request('/api',JSON.stringify(d))}
 function modal(s){$('err').textContent='';$('body').innerHTML=s;$('modal').showModal()}
 $('modal').onclose=()=>{$('body').innerHTML=''}
 const cancel='<button type=button onclick="$(\'modal\').close()">Cerrar</button>'

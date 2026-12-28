@@ -56,7 +56,7 @@ def prepare(c,folder,media,labels,origins,sources,catalog):
     return name,stream()
 
 def generate(db,name,videos,media,labels,origins,sources,catalog):
-    yield f"""-- Humanos vs IA 0.10.4 | MySQL 8 | UTC | Archivos de vídeo: {'sí' if media else 'no'}
+    yield f"""-- Humanos vs IA 0.10.5 | MySQL 8 | UTC | Archivos de vídeo: {'sí' if media else 'no'}
 -- No se incluyen sesiones de acceso activas. Verificar FIN COPIA antes de importar.
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
@@ -94,4 +94,4 @@ START TRANSACTION;
                 h.update(b)
                 yield insert('video_bloques',(v,i,b))
         if h.hexdigest()!=digest:raise ValueError('Archivo de vídeo modificado durante la copia.')
-    yield insert('copia_estado',('0.10.4',int(media),len(videos)))+'-- FIN COPIA\n'
+    yield insert('copia_estado',('0.10.5',int(media),len(videos)))+'-- FIN COPIA\n'

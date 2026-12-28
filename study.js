@@ -139,9 +139,28 @@ function oldCode(v){
  return a.length>=2&&(a[0].code===a[1].code||a.length===3)?a.at(-1).code:''
 }
 function diagnosis(v){
- const r=data.diagnoses[v]||{}
- modal('<h2>'+id(v)+' · Diagnóstico de referencia</h2><p>Solo visible para administradores.</p><form id="diagnosis">'+referenceFields(r.code||oldCode(v),r.source)+submits('Guardar referencia'))
- $('diagnosis').onsubmit=e=>applyChange({op:'diagnosis',v,...fields(e)})
+ const r=data.diagnoses[v]||{},code=r.code||oldCode(v)
+ const initial=code==='NE'?'No':/^[1234]/.test(code)?'Sí':''
+ const choices=['Sí','No'].map(t=>'<label><input type=radio name=episode required value="'+t+'" '+(initial===t?'checked':'')+'><span>'+t+'</span></label>').join('')
+ modal('<h2>'+id(v)+' · Editar referencia</h2><p>Solo visible para administradores.</p><form id=diagnosis>'+
+  '<fieldset class=episodeChoice><legend>¿Es una crisis epiléptica?</legend>'+choices+'</fieldset>'+
+  '<div id=refType>'+selectField('code','Código ILAE 2025',codes().filter(([k])=>/^[1234]/.test(k)),code,true)+'</div>'+
+  '<p id=nonEpileptic>NE · Episodio no epiléptico</p>'+
+  selectField('source','Procedencia del diagnóstico',Object.entries(data.sources),r.source,true)+submits('Guardar referencia'))
+ const form=$('diagnosis'),q=form.elements
+ function sync(){
+  const yes=q.episode.value==='Sí'
+  $('refType').hidden=!yes
+  q.code.disabled=!yes
+  $('nonEpileptic').hidden=q.episode.value!=='No'
+ }
+ form.onchange=sync
+ sync()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const next=q.episode.value==='No'?'NE':q.code.value
+  return applyChange({op:'diagnosis',v,code:next,source:q.source.value})
+ }
 }
 function refCell(v){
  const r=data.diagnoses[v]
@@ -396,9 +415,29 @@ async function saveGrid(){
 }
 
 const expandedClips=new Set()
+function completionTitle(v,done){
+ return id(v)+' · Información '+(done?'completa. Marcar como incompleta':'incompleta. Marcar como completa')
+}
+function completionButton(c){
+ const done=!!c.complete,title=completionTitle(c.id,done)
+ return '<button type=button class=completeness aria-pressed="'+done+'" aria-label="'+title+'" title="'+title+'" onclick="markComplete(event,this,'+c.id+')">'+(done?'✓':'!')+'</button>'
+}
+async function markComplete(event,el,v){
+ event.preventDefault();event.stopPropagation()
+ if(el.disabled)return
+ el.disabled=true
+ try{
+  const result=await post({op:'completion',v,complete:el.getAttribute('aria-pressed')!=='true'})
+  const clip=data.clips.find(c=>c.id===v)
+  if(clip)clip.complete=Number(result.complete)
+  el.setAttribute('aria-pressed',String(result.complete))
+  el.textContent=result.complete?'✓':'!'
+  el.title=completionTitle(v,result.complete);el.setAttribute('aria-label',el.title)
+ }catch(e){notify(e.message)}finally{el.disabled=false}
+}
 function foldClip(c,area){
  const key=area+c.id
- return '<details class=clipFold '+(expandedClips.has(key)?'open ':'')+'ontoggle="expandedClips[this.open?\'add\':\'delete\'](\''+key+'\')"><summary>'+thumbnail(c.id).replace('onclick="','onclick="event.preventDefault();event.stopPropagation();')+'<strong>'+id(c.id)+' · '+esc(c.filename||'Sin nombre')+'</strong></summary>'
+ return '<details class=clipFold '+(expandedClips.has(key)?'open ':'')+'ontoggle="expandedClips[this.open?\'add\':\'delete\'](\''+key+'\')"><summary>'+completionButton(c)+thumbnail(c.id).replace('onclick="','onclick="event.preventDefault();event.stopPropagation();')+'<strong>'+id(c.id)+' · '+esc(c.filename||'Sin nombre')+'</strong></summary>'
 }
 function backupDialog(){
  if(dirty.size)return notify('Guarda los cambios de IA antes de crear la copia.')
